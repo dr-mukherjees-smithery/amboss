@@ -1,0 +1,101 @@
+[package]
+name = "amboss_capabilities"
+description = "Amboss's capabilities behind one dependency: each capability a feature with its contract, `impl` for their implementations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# Each capability's contract (its types and trait); `impl` adds the
+# implementations of every capability turned on.
+default = []
+apple_peer_wifi = ["dep:amboss_apple_peer_wifi"]
+background_wake = ["dep:amboss_background_wake"]
+platform_events = ["dep:amboss_platform_events"]
+ble = ["dep:amboss_ble"]
+clock = ["dep:amboss_clock"]
+# Its contract speaks the secure hardware's and the secret store's types,
+# its implementation builds on theirs.
+crypto = ["dep:amboss_crypto", "secret_store", "secure_hardware"]
+# Crypto's fingerprint module, pure (`crypto::fingerprint`): the words of a
+# key, the type-ahead, the tap pool from a seed or the random capability.
+fingerprint = ["crypto", "random", "amboss_crypto/fingerprint"]
+# The module only: the crate is always there, for `AppId`.
+device_info = []
+document_folder = ["dep:amboss_document_folder"]
+download_staging = ["dep:amboss_download_staging"]
+hotspot = ["dep:amboss_hotspot"]
+media_library = ["dep:amboss_media_library"]
+# The nearby channel on the generic Bluetooth layer, whose types it speaks.
+nearby = ["dep:amboss_nearby", "ble"]
+pdf = ["dep:amboss_pdf"]
+persistence = ["dep:amboss_persistence"]
+private_files = ["dep:amboss_private_files"]
+random = ["dep:amboss_random"]
+secret_store = ["dep:amboss_secret_store"]
+secure_hardware = ["dep:amboss_secure_hardware"]
+store = ["dep:amboss_store"]
+text_measure = ["dep:amboss_text_measure"]
+text_recognition = ["dep:amboss_text_recognition"]
+wifi_aware = ["dep:amboss_wifi_aware"]
+# One contract over the three Wi-Fi transports, whose types it speaks.
+wire = ["dep:amboss_wire", "apple_peer_wifi", "hotspot", "wifi_aware"]
+impl = [
+    "dep:amboss_ffi_android",
+    "dep:jni",
+    "amboss_apple_peer_wifi?/impl",
+    "amboss_background_wake?/impl",
+    "amboss_ble?/impl",
+    "amboss_clock?/impl",
+    "amboss_crypto?/impl",
+    # Whatever the features: cargo refuses a second, optional entry of the
+    # crate that would turn its implementation on with `device_info` only.
+    "amboss_device_info/impl",
+    "amboss_document_folder?/impl",
+    "amboss_download_staging?/impl",
+    "amboss_hotspot?/impl",
+    "amboss_media_library?/impl",
+    "amboss_nearby?/impl",
+    "amboss_pdf?/impl",
+    "amboss_persistence?/impl",
+    "amboss_private_files?/impl",
+    "amboss_random?/impl",
+    "amboss_secret_store?/impl",
+    "amboss_secure_hardware?/impl",
+    "amboss_store?/impl",
+    "amboss_text_measure?/impl",
+    "amboss_text_recognition?/impl",
+    "amboss_wifi_aware?/impl",
+    "amboss_wire?/impl",
+]
+
+[dependencies]
+amboss_apple_peer_wifi = { path = "apple_peer_wifi", optional = true }
+amboss_background_wake = { path = "background_wake", optional = true }
+amboss_platform_events = { path = "platform_events", optional = true }
+amboss_ble = { path = "ble", optional = true }
+amboss_clock = { path = "clock", optional = true }
+amboss_crypto = { path = "crypto", optional = true }
+# Always: `AppId` at the root, whatever the features.
+amboss_device_info = { path = "device_info" }
+amboss_document_folder = { path = "document_folder", optional = true }
+amboss_download_staging = { path = "download_staging", optional = true }
+amboss_hotspot = { path = "hotspot", optional = true }
+amboss_media_library = { path = "media_library", optional = true }
+amboss_nearby = { path = "nearby", optional = true }
+amboss_pdf = { path = "pdf", optional = true }
+amboss_persistence = { path = "persistence", optional = true }
+amboss_private_files = { path = "private_files", optional = true }
+amboss_random = { path = "random", optional = true }
+amboss_secret_store = { path = "secret_store", optional = true }
+amboss_secure_hardware = { path = "secure_hardware", optional = true }
+amboss_store = { path = "store", optional = true }
+amboss_text_measure = { path = "text_measure", optional = true }
+amboss_text_recognition = { path = "text_recognition", optional = true }
+amboss_wifi_aware = { path = "wifi_aware", optional = true }
+amboss_wire = { path = "wire", optional = true }
+
+# `AmbossJni.nativeInit`, with `impl`.
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }

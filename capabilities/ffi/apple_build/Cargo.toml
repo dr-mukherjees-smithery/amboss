@@ -1,0 +1,8 @@
+[package]
+name = "amboss_ffi_apple_build"
+description = "The Swift build of Amboss's capability crates, for their build scripts: swiftc, libtool, and the Swift runtime and framework link lines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]

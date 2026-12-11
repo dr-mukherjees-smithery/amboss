@@ -1,0 +1,38 @@
+[package]
+name = "amboss_runtime"
+description = "The Amboss runtime: runs any generated app's commands, follow-ups and queries, and persists its state"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+amboss_persistence = { path = "../capabilities/persistence" }
+amboss_core = { path = "../core" }
+log.workspace = true
+parking_lot.workspace = true
+rusqlite.workspace = true
+# The digest of a pulled view's bytes, which the shell holds and sends
+# with its next pull (`Runtime::pull_view`): XXH3-128.
+xxhash-rust = { version = "^0.8.21", features = ["xxh3"] }
+# refinery's runner, for `run_refinery`: an app migrating with refinery
+# gets the open's reason off its runner's error – a state of a newer
+# build among them.
+refinery_core = { package = "refinery-core", version = "^0.8.16", default-features = false, features = ["rusqlite"], optional = true }
+
+[features]
+refinery = ["dep:refinery_core"]
+
+[dev-dependencies]
+# The fixture app the tests run: generated like any app.
+amboss_generator = { path = "../generator" }
+# The persistence contract the fixture names, as an app names it – with
+# `impl` for the store the tests run on (`FailingPersistence`) –, and the
+# platform event registry its platforms report into, as a capability's.
+amboss_capabilities = { path = "../capabilities", features = ["platform_events", "persistence", "impl"] }
+serde.workspace = true
+thiserror.workspace = true
+bincode.workspace = true
+rusqlite = { workspace = true, features = ["bundled"] }
+# The library executor a capability may run inside a step — the runtime's
+# own `block_on` must tolerate it.
+futures-executor = "^0.3.31"

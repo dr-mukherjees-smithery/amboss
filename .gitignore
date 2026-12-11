@@ -1,0 +1,7 @@
+**/target/**
+# Gradle builds a capability's androidlib/ in place, in a checkout an app
+# points its build at.
+**/androidlib/build/
+**/.DS_Store
+.jjconflict-*
+.claude/settings.local.json

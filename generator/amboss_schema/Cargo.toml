@@ -1,0 +1,16 @@
+[package]
+name = "amboss_schema"
+description = "What crosses to the shells as FlatBuffers: the types reached from an app's views, commands, queries and errors, mapped one function per Rust shape, their `.fbs`, the Dart and Swift typed layers over flatc's readers and the Kotlin one reading the bytes itself"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+generate_sql_schema_macro = { path = "../generate_sql_schema_macro" }
+parse_rust_file_macro = { path = "../parse_rust_file_macro" }
+proc-macro2 = "^1.0.103"
+quote = "^1.0.42"
+syn = { version = "^2.0.111", features = ["full"] }
+
+[dev-dependencies]
+pretty_assertions.workspace = true

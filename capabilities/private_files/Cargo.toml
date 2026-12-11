@@ -1,0 +1,18 @@
+[package]
+name = "amboss_private_files"
+description = "Amboss's private-files capability: the contract (PrivateFilesEffects) and, with feature `impl`, the app's own files in a folder and in memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# FolderPrivateFiles and MockPrivateFiles.
+impl = []
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+# The errors and their kinds ride in an app's events (a settle command's
+# argument), as the other capabilities' do.
+serde.workspace = true

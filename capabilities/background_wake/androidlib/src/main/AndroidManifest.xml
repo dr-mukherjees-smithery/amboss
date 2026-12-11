@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A wake keeps the device awake for the app until its next call. The
+         alarm itself asks no permission: it is inexact. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <application>
+        <!-- The alarm's broadcast: only the system delivers it, through the
+             library's own PendingIntent. -->
+        <receiver
+            android:name="ch.smithery.amboss.backgroundwake.BackgroundWakeReceiver"
+            android:exported="false" />
+    </application>
+</manifest>

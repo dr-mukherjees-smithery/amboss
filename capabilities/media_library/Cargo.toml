@@ -1,0 +1,43 @@
+[package]
+name = "amboss_media_library"
+description = "Amboss's media-library capability: the contract (MediaLibraryEffects) and, with feature `impl`, the device's photo and video gallery — Photos on iOS, MediaStore on Android — and a mock gallery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# MediaLibraryCapability with its Swift (build.rs) and Kotlin (androidlib/),
+# MockMediaLibrary and the fixtures that seed it.
+impl = [
+    "dep:bytes",
+    "dep:log",
+    "dep:image",
+    "dep:amboss_ffi_apple",
+    "dep:amboss_ffi_android",
+    "dep:jni",
+]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The stored names derive from the app id.
+amboss_device_info = { path = "../device_info" }
+thiserror.workspace = true
+serde.workspace = true
+bytes = { version = "^1.11", optional = true }
+log = { workspace = true, optional = true }
+# The fixtures' seed photos (PNG) for the mock gallery.
+image = { version = "0.25.10", default-features = false, features = [
+    "jpeg",
+    "png",
+], optional = true }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

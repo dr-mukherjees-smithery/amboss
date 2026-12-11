@@ -1,0 +1,27 @@
+[package]
+name = "amboss_wifi_aware"
+description = "Amboss's Wi-Fi Aware capability: the contract (WifiAwareEffects, WifiAwareConfig) and, with feature `impl`, one file from one phone to another over Wi-Fi Aware (NAN) on iOS 26 and Android, and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# WifiAwareCapability and MockWifiAware, with their Swift (build.rs, iOS
+# only) and Kotlin (androidlib/).
+impl = ["dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

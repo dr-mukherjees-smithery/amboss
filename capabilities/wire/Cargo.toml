@@ -1,0 +1,27 @@
+[package]
+name = "amboss_wire"
+description = "Amboss's wire capability: one contract (WireEffects, WirePhase, WirePhaseChange, WireEvent) over the Wi-Fi transports two phones move files on — Apple's peer-to-peer Wi-Fi, Wi-Fi Aware, a hosted hotspot — with the generic ladder that picks one; with feature `impl`, the device's wire over the three transports and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# WireCapability over the three transports' implementations, MockWire and
+# the platform events.
+impl = [
+    "amboss_apple_peer_wifi/impl",
+    "amboss_hotspot/impl",
+    "amboss_wifi_aware/impl",
+]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+amboss_apple_peer_wifi = { path = "../apple_peer_wifi" }
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+amboss_hotspot = { path = "../hotspot" }
+amboss_wifi_aware = { path = "../wifi_aware" }
+thiserror.workspace = true
+serde.workspace = true

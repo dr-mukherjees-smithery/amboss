@@ -1,0 +1,29 @@
+[package]
+name = "amboss_text_measure"
+description = "Amboss's text-measure capability: the contract (TextMeasureEffects) and, with feature `impl`, where a styled text's lines break at a width — TextKit on Apple platforms, StaticLayout on Android — and a fixed-advance mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# TextMeasureCapability with its Swift (build.rs) and Kotlin (androidlib/),
+# MockTextMeasure.
+impl = ["dep:serde_json", "dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni"]
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The request crosses to Swift and Kotlin as UTF-8 JSON, the line ends back.
+serde_json = { version = "^1.0", optional = true }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

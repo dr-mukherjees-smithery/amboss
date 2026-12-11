@@ -1,0 +1,3 @@
+# SwiftPM's checkout of FlatBuffers-Swift (`swift package resolve`), made in place.
+.build/
+.swiftpm/

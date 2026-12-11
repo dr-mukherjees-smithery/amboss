@@ -1,0 +1,18 @@
+[package]
+name = "amboss_clock"
+description = "Amboss's clock capability: the contract (ClockEffects) and, with feature `impl`, the system's clock and a test's"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# SystemClock and MockClock.
+impl = ["dep:chrono"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The local offset of `SystemClock`: pure Rust over the OS's own timezone
+# (`localtime_r`), not the `time` crate, whose local offset fails once a
+# second thread runs on Unix.
+chrono = { version = "^0.4.38", default-features = false, features = ["clock", "std"], optional = true }

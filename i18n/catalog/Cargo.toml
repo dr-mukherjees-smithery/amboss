@@ -1,0 +1,21 @@
+[package]
+name = "amboss_i18n_catalog"
+description = "Amboss's localization at build time: an app's Fluent files read and checked, written as Rust tables, as each platform's own format (Apple, Android, Flutter) and as the phrases' part of the app's FlatBuffers schema"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# The translations are Fluent files (`locales/<tag>.ftl`); this reads
+# their syntax tree. No Fluent runtime: the catalog is turned into Rust
+# tables and each platform's own format at build time.
+fluent-syntax = "^0.12.0"
+thiserror.workspace = true
+# The phrases' part of the app's schema (`schema`): what a phrase is as
+# FlatBuffers, in the types the shells' readers and typed layers are
+# written from.
+amboss_schema = { path = "../../generator/amboss_schema" }
+syn = { version = "^2.0.111", features = ["full"] }
+
+[dev-dependencies]
+pretty_assertions.workspace = true

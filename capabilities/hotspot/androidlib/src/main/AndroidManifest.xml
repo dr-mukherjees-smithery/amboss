@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Joining: the network request (ConnectivityManager) and, below API
+         29, adding the network (WifiManager). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- The TCP transfer server and its clients. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- startLocalOnlyHotspot needs fine location up to API 32 and
+         NEARBY_WIFI_DEVICES from API 33. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
+</manifest>

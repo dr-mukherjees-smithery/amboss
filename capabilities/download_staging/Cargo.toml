@@ -1,0 +1,24 @@
+[package]
+name = "amboss_download_staging"
+description = "Amboss's download-staging capability: the contract (DownloadStagingEffects) and, with feature `impl`, staging in files and in memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# FileDownloadStaging and MockDownloadStaging; the files on the private
+# files' folder.
+impl = ["dep:amboss_private_files", "amboss_private_files/impl"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# FileDownloadStaging is built on FolderPrivateFiles: its folder, the key's
+# check, the reads, removals and the listing.
+amboss_private_files = { path = "../private_files", optional = true }
+thiserror.workspace = true
+# The errors and their kinds ride in an app's events (a settle command's
+# argument), as the other capabilities' do; a staged read and its digest too.
+serde.workspace = true
+# A staged read's digest (`StagedBytes::of`).
+sha2 = "^0.10.9"

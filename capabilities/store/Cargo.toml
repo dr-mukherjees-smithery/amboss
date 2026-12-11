@@ -1,0 +1,33 @@
+[package]
+name = "amboss_store"
+description = "Amboss's store capability: the contract (StoreEffects) for an app's in-app purchases — what the user owns, a product's price, buying and restoring — and, with feature `impl`, StoreKit 2 on iOS and Mac Catalyst, Google Play Billing on Android and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# StoreCapability with its Swift (build.rs) and Kotlin (androidlib/), and
+# MockStore.
+impl = ["dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }
+
+[dev-dependencies]
+serde_json = "^1.0"

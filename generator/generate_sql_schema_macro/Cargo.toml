@@ -1,0 +1,21 @@
+[package]
+name = "generate_sql_schema_macro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+parse_rust_file_macro = { path = "../parse_rust_file_macro" }
+proc-macro2 = "^1.0.103"
+syn = { version = "^2.0.111", features = [
+    "full",
+    # extra-traits feature adds #[derive(Debug)], but slows down the compilation time
+    # so, only enable this while debugging!
+    # , "extra-traits"
+] }
+quote = "^1.0.42"
+
+[dev-dependencies]
+thiserror.workspace = true
+pretty_assertions.workspace = true
+prettyplease = "^0.2.37"

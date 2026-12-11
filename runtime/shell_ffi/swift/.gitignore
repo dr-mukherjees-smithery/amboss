@@ -1,0 +1,3 @@
+# SwiftPM's build of this package, made in place.
+.build/
+.swiftpm/

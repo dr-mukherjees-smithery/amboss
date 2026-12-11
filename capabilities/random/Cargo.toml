@@ -1,0 +1,22 @@
+[package]
+name = "amboss_random"
+description = "Amboss's random capability: the contract (RandomEffects) and, with feature `impl`, the operating system's generator and a test's"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# SystemRandom, SystemRng and MockRandom.
+impl = ["dep:getrandom", "dep:rand_chacha", "dep:rand_core"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# SystemRandom: the OS's own generator, asked at every draw.
+getrandom = { version = "^0.3.3", optional = true }
+# MockRandom: ChaCha12 from a seed, its traits from the `rand_core` it
+# re-exports.
+rand_chacha = { version = "^0.9.0", default-features = false, optional = true }
+# SystemRng: the traits p256 0.13 takes its randomness through. Without
+# `getrandom`: its `OsRng` would be a second way to the OS.
+rand_core = { version = "^0.6.4", default-features = false, optional = true }

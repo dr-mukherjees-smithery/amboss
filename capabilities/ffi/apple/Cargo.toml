@@ -1,0 +1,15 @@
+[package]
+name = "amboss_ffi_apple"
+description = "The Rust side of Amboss's Swift calls (status, out-pointers, the buffers to free) and the Swift sources every capability's module shares"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+# Hands the shared Swift sources to the capability crates' build scripts
+# (`DEP_AMBOSS_FFI_APPLE_SWIFT_DIR`).
+links = "amboss_ffi_apple"
+
+[dependencies]
+
+# Frees the buffers Swift answers with (`malloc`ed on its side).
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+libc = "^0.2"

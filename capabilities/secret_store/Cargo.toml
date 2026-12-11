@@ -1,0 +1,29 @@
+[package]
+name = "amboss_secret_store"
+description = "Amboss's secret-store capability: the contract (SecretStore) and, with feature `impl`, small secrets kept on this phone alone – in no backup – and the presence check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# DefaultSecretStore and InMemorySecretStore, with their Swift (build.rs)
+# and Kotlin (androidlib/).
+impl = ["dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The stored names derive from the app id.
+amboss_device_info = { path = "../device_info" }
+thiserror.workspace = true
+serde.workspace = true
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

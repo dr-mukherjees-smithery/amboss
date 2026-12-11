@@ -1,0 +1,17 @@
+[package]
+name = "generate_uniffi_api_macro"
+description = "generates the UniFFI bridge of an Amboss app: its shell events, view and query functions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+parse_rust_file_macro = { path = "../parse_rust_file_macro" }
+generate_core_api_macro = { path = "../generate_core_api_macro" }
+proc-macro2 = "^1.0.103"
+syn = { version = "^2.0.111", features = ["full"] }
+quote = "^1.0.42"
+
+[dev-dependencies]
+pretty_assertions.workspace = true
+prettyplease = "^0.2.37"

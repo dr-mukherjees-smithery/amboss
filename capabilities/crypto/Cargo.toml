@@ -1,0 +1,56 @@
+[package]
+name = "amboss_crypto"
+description = "Amboss's crypto capability: the contract (CryptoEffects and its key types) and, with feature `impl`, device keys, sessions and the owner's presence on the secure hardware and the secret store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The fingerprint, pure: the words of a key (v2, Argon2id), the type-ahead, the
+# tap pool from a seed or the random capability. Nothing of it reads the OS.
+fingerprint = ["dep:argon2", "dep:rand", "dep:rand_chacha", "dep:amboss_random"]
+# CryptoCapability, DefaultCrypto, MockCrypto —
+# on the implementations of the secure hardware and the secret store.
+impl = [
+    "fingerprint",
+    "amboss_secure_hardware/impl",
+    "amboss_secret_store/impl",
+    "dep:p256",
+    "dep:hkdf",
+    "dep:sha2",
+    "dep:aes-gcm",
+    "amboss_random/impl",
+    "dep:base64",
+]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# PublicKey and the errors the contract speaks; the app id of the labels.
+amboss_secure_hardware = { path = "../secure_hardware" }
+amboss_secret_store = { path = "../secret_store" }
+amboss_device_info = { path = "../device_info" }
+serde.workspace = true
+thiserror.workspace = true
+# The key handling: P-256, HKDF-SHA256, AES-256-GCM, base64 frames. None
+# with its own way to the OS's generator: p256 without `std` and aes-gcm
+# without `getrandom` (either turns `rand_core`'s `OsRng` on), rand without
+# its thread generator – the fingerprint draws from a seed (ChaCha12,
+# `rand_chacha`).
+p256 = { version = "^0.13.2", default-features = false, features = ["ecdsa", "ecdh", "arithmetic"], optional = true }
+hkdf = { version = "^0.12.4", optional = true }
+sha2 = { version = "^0.10.9", optional = true }
+aes-gcm = { version = "^0.10.3", default-features = false, features = ["aes", "alloc"], optional = true }
+rand = { version = "^0.9.2", default-features = false, optional = true }
+rand_chacha = { version = "^0.9.0", default-features = false, optional = true }
+base64 = { version = "^0.22.1", optional = true }
+# The fingerprint v2: Argon2id of the key. No feature: no `rand`, no
+# `password-hash` – the salt is the app's label, no draw; the memory is ours.
+argon2 = { version = "^0.5.3", default-features = false, optional = true }
+# The fingerprint's pool takes its seed from the random capability; with
+# `impl` every key, seed and nonce is drawn from it (check-randomness.sh).
+amboss_random = { path = "../random", optional = true }
+
+[dev-dependencies]
+# MockRandom for the pool's tests.
+amboss_random = { path = "../random", features = ["impl"] }

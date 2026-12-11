@@ -1,0 +1,22 @@
+[package]
+name = "amboss_nearby"
+description = "Amboss's nearby channel: one contract (NearbyEffects, NearbyEvent) for a configured GATT service two phones exchange small frames over — advertising a rank and owe tags, the sighting scan, an inbox written in fragments, an identity read, an outbox collected or pushed over kept links — and, with feature `impl`, the channel on the generic Bluetooth layer and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The channel on `amboss_ble`'s platforms (DeviceNearby), MockNearby and
+# the platform events.
+impl = ["dep:log", "amboss_ble/impl"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+amboss_ble = { path = "../ble" }
+log = { workspace = true, optional = true }
+serde.workspace = true
+thiserror.workspace = true

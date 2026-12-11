@@ -1,0 +1,22 @@
+[package]
+name = "parse_rust_file_macro"
+description = "this crate provides utility functions to parse rust files for using in proc macros"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+syn = { version = "^2.0.111", features = [
+    "full",
+    # extra-traits feature adds #[derive(Debug)], but slows down the compilation time
+    # so, only enable this while debugging!
+    "extra-traits",
+] }
+log.workspace = true
+# `span-locations`: the line and the column an error names (`parsing::places`).
+proc-macro2 = { version = "^1.0.103", features = ["span-locations"] }
+quote = "^1.0.42"
+stringcase = "^0.4.0"
+
+[dev-dependencies]
+thiserror.workspace = true

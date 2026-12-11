@@ -1,0 +1,23 @@
+[package]
+name = "amboss_pdf"
+description = "Amboss's PDF capability: the contract (PdfEffects — a document of positioned text runs and polylines on sized pages, a TrueType typeface's metrics) and, with feature `impl`, a pure-Rust writer that embeds the fonts subsetted, and a recording mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# PdfRenderer and MockPdf.
+impl = ["dep:pdf-writer", "dep:subsetter"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+# The typeface's glyphs and advances, on the contract side: a layout
+# measures with the font the writer embeds.
+ttf-parser = "^0.25.1"
+pdf-writer = { version = "^0.15.0", optional = true }
+# Without its variable-font instancing (skrifa, write-fonts): the fonts
+# embedded are static.
+subsetter = { version = "^0.2.6", optional = true, default-features = false }

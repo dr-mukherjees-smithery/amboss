@@ -1,0 +1,46 @@
+[package]
+name = "amboss_shell_ffi"
+description = "The shells' byte transport: a C ABI that Swift and Dart (dart:ffi) call and JNI entries that Kotlin calls, over any app's runtime that speaks bytes, with the Swift package and the Kotlin library over them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# The JNI entries Kotlin's `ch.smithery.amboss.shell.NativeShell` calls, beside
+# the C ABI every build exports (Swift, and Dart through `dart:ffi`).
+android = ["dep:jni", "dep:amboss_ffi_android"]
+
+[dependencies]
+# What a shell that speaks bytes is handed: `ShellBytes`, `Pulled`, `ViewDigest`.
+amboss_runtime = { path = ".." }
+log.workspace = true
+jni = { version = "^0.21.1", optional = true }
+# The process's JVM, which the answers and the stale notices attach to.
+amboss_ffi_android = { path = "../../capabilities/ffi/android", optional = true }
+# Setting the app's state aside (`set_aside_state`): the store's files and
+# their names, which need no runtime.
+amboss_persistence = { path = "../../capabilities/persistence", features = ["impl"] }
+
+[dev-dependencies]
+# The fixture app the C ABI is tested on: generated like any app.
+amboss_generator = { path = "../../generator" }
+amboss_core = { path = "../../core" }
+amboss_capabilities = { path = "../../capabilities", features = ["persistence", "clock", "impl"] }
+# The fixture app with shell functions – they stand in a model-free
+# sub-crate, which a test's own files are not –: its generated dispatcher is
+# what the synchronous call is tested and measured on (`tests/c_abi_call.rs`).
+amboss_flat_fixture = { path = "../../generator/flat_fixture" }
+# The fixture's shell functions, called directly beside the measured calls.
+shelf_geometry = { path = "../../generator/flat_fixture/shelf_geometry" }
+serde.workspace = true
+thiserror.workspace = true
+bincode.workspace = true
+parking_lot.workspace = true
+rusqlite = { workspace = true, features = ["bundled"] }
+# The fixture's migrations run by refinery, as an app's: the open's reason
+# read off its runner (`amboss_runtime::run_refinery`).
+amboss_runtime = { path = "..", features = ["refinery"] }
+refinery_core = { package = "refinery-core", version = "^0.8.16", default-features = false, features = ["rusqlite"] }
+# The digest a pull makes, measured on its own beside a 5 MB pull
+# (`tests/c_abi.rs`): the runtime's.
+xxhash-rust = { version = "^0.8.21", features = ["xxh3"] }

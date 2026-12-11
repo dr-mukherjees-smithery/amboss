@@ -1,0 +1,31 @@
+[package]
+name = "amboss_hotspot"
+description = "Amboss's hotspot capability: the contract (HotspotEffects, HotspotEvent) and, with feature `impl`, a file transport over an Android-hosted local-only hotspot that iOS and Android join"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# HotspotCapability, MockHotspot and the platform events, with their Swift
+# (build.rs) and Kotlin (androidlib/).
+impl = ["dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni", "dep:log"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+thiserror.workspace = true
+serde.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+log = { workspace = true, optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

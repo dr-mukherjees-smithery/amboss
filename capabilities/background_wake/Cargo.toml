@@ -1,0 +1,27 @@
+[package]
+name = "amboss_background_wake"
+description = "Amboss's background-wake capability: the contract (BackgroundWakeEffects, BackgroundWakeEvent) for waking the app at a time while the device sleeps and, with feature `impl`, an inexact alarm on Android and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# BackgroundWakeCapability with its Kotlin (androidlib/), and
+# MockBackgroundWake.
+impl = ["dep:amboss_ffi_android", "dep:jni", "dep:log"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+thiserror.workspace = true
+# The error rides in an app's events (a settle command's argument), the
+# platform event in the app's own, as the other capabilities' do.
+serde.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+log = { workspace = true, optional = true }

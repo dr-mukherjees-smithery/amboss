@@ -1,0 +1,26 @@
+[package]
+name = "amboss_i18n"
+description = "Amboss's localization at run time: the languages an app speaks, negotiated from a platform's preferences, and its phrases worded in Rust from the tables amboss_i18n_catalog generates, or written as FlatBuffers for a shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+# Which plural form a number takes in a language (CLDR).
+intl_pluralrules = "^7.0.2"
+# Language tags: the plural rules' and the ones a platform prefers.
+unic-langid = "^0.9.6"
+# A phrase crosses to a shell as FlatBuffers (`flat`). Pinned exactly: the
+# shells' readers are `flatc`'s of the same version (25.9.23), as
+# amboss_core's writers.
+flatbuffers = "=25.9.23"
+
+[dev-dependencies]
+# The fixture app's tables are the ones generated from its `locales/`.
+amboss_i18n_catalog = { path = "catalog" }
+# A phrase's bytes read back with the checked reader the runtime reads a
+# shell's bytes with.
+amboss_core = { path = "../core" }
+# The slots of the catalog's schema part the bytes are read at.
+amboss_schema = { path = "../generator/amboss_schema" }
+pretty_assertions.workspace = true

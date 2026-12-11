@@ -1,0 +1,41 @@
+[package]
+name = "amboss_flat_tests"
+description = "The Rust writer and reader the generator writes, checked against flatc's Rust readers of the schema it emits (amboss_flat_fixture), the Rust typed layer of that schema against both and the Kotlin one against the writer and reader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dev-dependencies]
+amboss_core = { path = "../../core" }
+amboss_flat_fixture = { path = "../flat_fixture" }
+# The clock's contract: the capability a shell function of the fixture
+# takes, lent by the test (`tests/shell_fns.rs`).
+amboss_capabilities = { path = "../../capabilities", features = ["clock"] }
+# flatc's Rust readers and builders; the same version as flatc's (25.9.23)
+# and as amboss_core's.
+flatbuffers = "=25.9.23"
+uuid = { version = "^1.18", default-features = false, features = ["std"] }
+# The app's codegen step, run on the fixture's crate: the schema it emits
+# is the fixture's `FLAT_SCHEMA` (`tests/codegen.rs`).
+generate_core_api_macro = { path = "../generate_core_api_macro" }
+amboss_schema = { path = "../amboss_schema" }
+# The name of a type of a part the Kotlin round trip adds (`tests/kotlin_layer.rs`)
+# and the roots of the names' schemas (`tests/names.rs`), whose sources it parses.
+syn = "^2.0.111"
+proc-macro2 = "^1.0.103"
+parse_rust_file_macro = { path = "../parse_rust_file_macro" }
+# The fixture's phrasing, as its bridge words a worded value: its phrases'
+# writer (`tests/phrasing/mod.rs`), and the catalog's part of its schema.
+amboss_i18n = { path = "../../i18n" }
+amboss_i18n_catalog = { path = "../../i18n/catalog" }
+
+[build-dependencies]
+# The app's codegen step: the fixture's Rust typed layer, written to
+# `OUT_DIR` as a Rust shell's build writes it (`tests/rust_layer.rs`), and
+# its schema with the phrases' part, written to a `.fbs` that flatc reads.
+generate_core_api_macro = { path = "../generate_core_api_macro" }
+amboss_schema = { path = "../amboss_schema" }
+# The fixture's catalog (`flat_fixture/locales`): the phrases' part of its
+# schema – the union its worded type crosses as – and its phrases in Rust.
+amboss_i18n_catalog = { path = "../../i18n/catalog" }

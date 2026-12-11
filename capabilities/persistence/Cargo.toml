@@ -1,0 +1,22 @@
+[package]
+name = "amboss_persistence"
+description = "Amboss's persistence capability: the contract (PersistenceEffects) and, with feature `impl`, SQLite in a file and in memory, and a test's double that fails on request"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# SqlitePersistence, InMemoryPersistence and the tests' FailingPersistence;
+# links libsqlite3 (bundled).
+impl = ["rusqlite/bundled", "dep:log"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+rusqlite.workspace = true
+thiserror.workspace = true
+# A value kept in a file beside the store (`FileBytes`): models derive
+# serde, and the file's name is the SHA-256 of its bytes (`FileKey`).
+serde.workspace = true
+sha2 = "^0.10.9"
+log = { workspace = true, optional = true }

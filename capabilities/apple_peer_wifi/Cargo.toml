@@ -1,0 +1,23 @@
+[package]
+name = "amboss_apple_peer_wifi"
+description = "Amboss's Apple peer-to-peer Wi-Fi capability: the contract (ApplePeerWifiEffects, ApplePeerWifiConfig) and, with feature `impl`, files between two iPhones over AWDL (Network.framework, Bonjour) and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# ApplePeerWifiCapability and MockApplePeerWifi, with the Swift (build.rs).
+# Android has no AWDL: there the capability is unavailable, without Kotlin.
+impl = ["dep:amboss_ffi_apple"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

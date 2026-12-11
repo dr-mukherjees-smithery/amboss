@@ -1,0 +1,13 @@
+[package]
+name = "shelf_geometry"
+description = "The fixture app's model-free sub-crate: the pure functions a shell calls synchronously (#[amboss::shell_fn]) and the types they take and return, and the app's constants (#[amboss::shell_start])"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+# The marks: `#[amboss::shell_fn]`, `#[amboss::shell_start]`, `#[amboss::validated]`.
+amboss = { package = "amboss_generator", path = "../.." }
+# The clock's contract, which a shell function takes by its inline methods.
+amboss_capabilities = { path = "../../../capabilities", features = ["clock"] }

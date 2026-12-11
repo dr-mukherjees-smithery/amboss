@@ -1,0 +1,26 @@
+[package]
+name = "amboss_flat_fixture"
+description = "A fixture app whose types cross to the shells in every shape the schema maps: the Rust writer and reader the generator writes for it, checked against flatc's readers by amboss_flat_tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+amboss = { package = "amboss_generator", path = ".." }
+# The generated API implements amboss_core, its flat module among it.
+amboss_core = { path = "../../core" }
+# The generated API names Amboss's contracts' crate; the clock is the
+# capability a shell function takes (`shelf_geometry::stood_ms`).
+amboss_capabilities = { path = "../../capabilities", features = ["clock"] }
+# The fixture's model-free sub-crate: its shell functions.
+shelf_geometry = { path = "shelf_geometry" }
+serde.workspace = true
+thiserror.workspace = true
+log.workspace = true
+bincode.workspace = true
+parking_lot.workspace = true
+# The generated persistence glue names ::rusqlite.
+rusqlite.workspace = true
+# A book's key: `uuid::Uuid` crosses as `[ubyte]`.
+uuid = { version = "^1.18", default-features = false, features = ["std", "serde"] }

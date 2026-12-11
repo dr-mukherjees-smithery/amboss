@@ -1,0 +1,40 @@
+[package]
+name = "amboss_document_folder"
+description = "Amboss's document-folder capability: the contract (DocumentFolderEffects) and, with feature `impl`, a folder of files the app reads and writes coordinated and watched — the iCloud container or the local Documents on Apple platforms, a picked folder (Storage Access Framework) or a path on Android, a path elsewhere — and a folder in memory"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# DocumentFolderCapability with its Swift (build.rs) and Kotlin (androidlib/),
+# StdDocumentFolder and MockDocumentFolder.
+impl = [
+    "dep:serde_json",
+    "dep:base64",
+    "dep:amboss_ffi_apple",
+    "dep:amboss_ffi_android",
+    "dep:jni",
+]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+# The platform events' registry is the contract's: an app's runtime installs its
+# sink there without the implementations.
+amboss_platform_events = { path = "../platform_events" }
+# Listings and conflict versions cross to Swift and Kotlin as UTF-8 JSON,
+# a version's bytes as base64 in it.
+serde_json = { version = "^1.0", optional = true }
+base64 = { version = "^0.22.1", optional = true }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }

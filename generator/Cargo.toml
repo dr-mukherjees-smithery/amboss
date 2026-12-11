@@ -1,0 +1,71 @@
+[package]
+name = "amboss_generator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+proc-macro = true
+
+[dependencies]
+generate_core_api_macro = { path = "generate_core_api_macro" }
+generate_frb_api_macro = { path = "generate_frb_api_macro", optional = true }
+generate_uniffi_api_macro = { path = "generate_uniffi_api_macro", optional = true }
+quote = "^1.0"
+syn = { version = "^2.0.111", features = ["full"] }
+
+proc-macro2 = "^1.0.105"
+log.workspace = true
+serde.workspace = true
+parking_lot.workspace = true
+
+[dev-dependencies]
+# The generated API implements amboss_core and names Amboss contracts.
+amboss_core = { path = "../core" }
+# Every bundled contract with its implementation, as an app's shell builds
+# them (`tests/bundled_contracts_tests.rs`).
+amboss_capabilities = { path = "../capabilities", features = [
+    "apple_peer_wifi",
+    "background_wake",
+    "clock",
+    "crypto",
+    "device_info",
+    "download_staging",
+    "hotspot",
+    "media_library",
+    "persistence",
+    "private_files",
+    "random",
+    "secret_store",
+    "secure_hardware",
+    "store",
+    "wifi_aware",
+    "impl",
+] }
+# The generated persistence glue (sql_save/sql_load on every fixture model)
+# references ::rusqlite.
+rusqlite.workspace = true
+thiserror.workspace = true
+futures = "^0.3.31"
+bincode.workspace = true
+# Only the FRB test uses it. Pinned exactly: the Rust crate must match the
+# Dart package of the same version — the consumer's bridge crate and
+# pubspec pin the same one, so an FRB upgrade touches both repositories.
+flutter_rust_bridge = "=2.13.0"
+
+[features]
+# `#[generate_frb_api]`: FRB mirrors of the domain types and the Dart-facing
+# query / command helpers, for a flutter_rust_bridge shell.
+frb = ["dep:generate_frb_api_macro"]
+# `#[generate_uniffi_api]`: the shell's events, the view kinds and the
+# exported view and query functions, for a UniFFI shell (Swift, Kotlin).
+uniffi = ["dep:generate_uniffi_api_macro"]
+
+[[test]]
+name = "generate_frb_api_tests"
+required-features = ["frb"]
+
+[lints.rust]
+# flutter_rust_bridge's `#[frb]` writes `#[cfg(frb_expand)]` into what the
+# FRB test expands; an FRB shell's crate declares it the same way.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

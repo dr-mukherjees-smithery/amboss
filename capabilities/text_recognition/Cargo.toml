@@ -1,0 +1,29 @@
+[package]
+name = "amboss_text_recognition"
+description = "Amboss's text-recognition capability: the contract (TextRecognitionEffects) and, with feature `impl`, handwriting read from its strokes — Vision on Apple platforms, ML Kit Digital Ink on Android — and a mock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# TextRecognitionCapability with its Swift (build.rs) and Kotlin
+# (androidlib/), and MockTextRecognition.
+impl = ["dep:serde_json", "dep:amboss_ffi_apple", "dep:amboss_ffi_android", "dep:jni"]
+
+[dependencies]
+# `#[effect(…)]` on the contract's methods.
+amboss_generator = { path = "../../generator" }
+thiserror.workspace = true
+serde.workspace = true
+# The strokes and the lines cross to Swift and Kotlin as UTF-8 JSON.
+serde_json = { version = "^1.0", optional = true }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+amboss_ffi_apple = { path = "../ffi/apple", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+amboss_ffi_android = { path = "../ffi/android", optional = true }
+jni = { version = "^0.21.1", optional = true }
+
+[build-dependencies]
+amboss_ffi_apple_build = { path = "../ffi/apple_build" }
