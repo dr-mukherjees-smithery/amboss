@@ -1,6 +1,6 @@
 //! The fixture's Dart typed layer – written by the app's codegen step with
 //! the phrases' part, beside the readers `flatc --dart` 25.9.23 writes of
-//! its schema, and the catalog's `phrase_text.dart` over its `TextPhrase` –
+//! its schema, and the catalog's `phrase_text.dart` over its `CorePhrase` –
 //! analysed and run against the fixture's core: the layer reads what the
 //! core writes, the core reads what it sends. The Dart side is
 //! `tests/dart/main.dart`; `phrase_text.dart`'s `AppLocalizations`, which
@@ -130,7 +130,7 @@ fn command_in(folder: &Path, file: &str) -> ShelfModelCommand {
 
 // Scenario: the fixture's Dart layer, with the phrases' part merged in,
 // beside flatc's readers of its schema and the catalog's `phrase_text.dart`
-// over its `TextPhrase`, is analysed: no error, no warning, no hint. Run,
+// over its `CorePhrase`, is analysed: no error, no warning, no hint. Run,
 // it reads the shelf the core wrote – maps and sets keyed by a struct, by
 // a type deriving `Ord`, by an enum – and the notices, each its phrase,
 // worded through `phrase_text.dart` by its key and values; it sends

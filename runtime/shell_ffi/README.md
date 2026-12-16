@@ -71,7 +71,7 @@ a shell shows in words – hands its phrasing with the capabilities: the
 generated `Phrasing`, a method per worded type writing its phrase, the
 last argument of `AppCapabilitiesImpl::new`. `pull` hands on to
 `Runtime::pull_view`, which writes the view with it: the bytes hold the
-phrase (the union `TextPhrase`), never the core's value. Nothing else of
+phrase (the union `CorePhrase`), never the core's value. Nothing else of
 the transport changes – the shell reads the phrase from its typed layer.
 A bridge that hands none does not compile.
 
@@ -83,8 +83,9 @@ Its bytes cross whole.
 
 `export_shell!` exports the C ABI below on every target and, with feature
 `android`, the JNI entries of `NativeShell`. `amboss_shell_bytes_free`,
-`amboss_shell_set_aside` and their JNI entries (`NativeShell.freeBytes`,
-`NativeShell.setAside`) are this crate's own exports, once per app.
+`amboss_shell_set_aside`, `amboss_shell_delete_at_next_open` and their JNI
+entries (`NativeShell.freeBytes`, `NativeShell.setAside`,
+`NativeShell.deleteAtNextOpen`) are this crate's own exports, once per app.
 
 ### The open message
 
@@ -254,10 +255,28 @@ taking the same name meanwhile.
 
 | Layer | Sets aside with | Fails with |
 |---|---|---|
-| Rust (a bridge of its own, FRB) | `amboss_persistence::set_aside_state(path, at_ms)` → `SetAside { path }` | `NotSetAside`: `NoState`, `NoFreeName`, `NotRenamed` (the renames before it undone; `left` what was not renamed back) |
+| Rust (a bridge of its own) | `amboss_persistence::set_aside_state(path, at_ms)` → `SetAside { path }` | `NotSetAside`: `NoState`, `NoFreeName`, `NotRenamed` (the renames before it undone; `left` what was not renamed back) |
 | C ABI (Dart, Swift) | `amboss_shell_set_aside(db_path, len, at_ms, &out)` → `ANSWERED`, the path in `out` | a status per kind, the text in `out`: `NO_STATE` (32), `NO_FREE_NAME` (33), `NOT_RENAMED` (34); `NOT_MADE` (a path that is no UTF-8 or blank, a panic) |
 | Swift | `AmbossShellRuntime.setAside(dbPath:at:)` → the path (`at` now unless given) | throws `NotSetAside(kind:reason:)`, `kind` `.noState`, `.noFreeName`, `.notRenamed`, `.notMade` |
 | Kotlin | `AmbossShellRuntime.setAside(dbPath, atMs)` → the path (`atMs` now unless given) | throws `NotSetAside(kind, reason)`, `kind` `NoState`, `NoFreeName`, `NotRenamed`, `NotMade` |
+
+An app's "Delete all data", where its running runtime cannot be closed in
+the process (its capabilities hold the platform's once-per-process parts),
+is a deletion at the next open: the shell asks for it – a marker
+`<database>-delete` beside the database, the runtime goes on as it is –,
+ends the process or asks the user to, and the app's `BytesRuntime::open`
+calls `amboss_persistence::delete_if_asked(path, also)` before its store
+opens: the database, the files beside it (`-journal`, `-wal`, `-shm`,
+`-reserve`, the folder `-files`), the app's own paths in `also`, then the
+marker. A deletion the file system refuses keeps the marker
+(`NotDeleted`), so the next open tries again.
+
+| Layer | Asks with | Fails with |
+|---|---|---|
+| Rust | `amboss_persistence::delete_at_next_open(path)` | `io::Error` |
+| C ABI | `amboss_shell_delete_at_next_open(db_path, len, &out)` → `ANSWERED`, no bytes | `NOT_MADE`, the reason in `out` (a path that is no UTF-8 or blank, a marker not written, a panic) |
+| Swift | `AmbossShellRuntime.deleteAtNextOpen(dbPath:)` | throws `ShellFailure.notMade(reason:)` |
+| Kotlin | `AmbossShellRuntime.deleteAtNextOpen(dbPath)` | throws `ShellFailure.NotMade` |
 
 | Layer | Opens with | Reads the answer | Starts a view from it |
 |---|---|---|---|
@@ -617,7 +636,7 @@ the value and pulls again at the next notice.
 
 ## Why
 
-- No UniFFI or flutter_rust_bridge: the messages are already bytes the
+- No binding generator (UniFFI or the like): the messages are already bytes the
   schema's typed layers write and read in each language, so a binding
   generator would carry `Vec<u8>` and add a runtime of its own. Fourteen
   functions, one header and one JNI class are the whole surface.

@@ -1,13 +1,14 @@
 //! The phrases' part of the app's schema: what a phrase is as FlatBuffers,
 //! for the shells' readers and their typed layers (`amboss_schema`).
 //!
-//! The union `TextPhrase` holds a table per phrase, `TextPhrase_<Variant>`
-//! in the English file's order, its values its fields in the order English
+//! The union `CorePhrase` holds a table per phrase – a shell text, which
+//! a shell names itself, is none –, `CorePhrase_<Variant>` in the order
+//! of `en.core.ftl`, its values its fields in the order English
 //! names them – a number `long`, a text `string`; a phrase without values
-//! an empty table. `PhraseMessage { phrase: TextPhrase }` roots a phrase on
+//! an empty table. `PhraseMessage { phrase: CorePhrase }` roots a phrase on
 //! its own. That is the mapping `amboss_schema` gives the generated
 //! `Phrase` – a data enum is a union of a table per variant – under the
-//! name `TextPhrase`, which no type of an app's domain takes (the recovery
+//! name `CorePhrase`, which no type of an app's domain takes (the recovery
 //! phrase of Amboss's crypto contract is `Phrase`). One exception: a
 //! catalog none of whose texts has a value is a union too, not an enum, so
 //! the first value a text gets changes no shell's type.
@@ -30,8 +31,9 @@ use crate::rust_tables::variant;
 pub use amboss_schema::PHRASE_UNION;
 /// The table a phrase on its own is rooted in.
 pub const PHRASE_MESSAGE: &str = "PhraseMessage";
-/// The most texts a catalog may hold as FlatBuffers: a union's type tag is
-/// a `ubyte`, 0 meaning none.
+/// The most phrases – core texts – a catalog may hold: 255, because a
+/// FlatBuffers union's type tag is one byte, 0 meaning none. The shell
+/// texts are not limited.
 pub const MOST_PHRASES: usize = 255;
 
 /// The voffset of the value at `slot` of a phrase's table – one slot per
@@ -41,15 +43,15 @@ pub(crate) fn voffset(slot: usize) -> usize {
 }
 
 impl Catalog {
-    /// The phrases' part of the app's schema: the union `TextPhrase`, its
-    /// tables and `PhraseMessage`; nothing for a catalog without texts.
+    /// The phrases' part of the app's schema: the union `CorePhrase`, its
+    /// tables and `PhraseMessage`; nothing for a catalog without phrases.
     ///
     /// # Errors
-    /// When the catalog holds more than [`MOST_PHRASES`] texts, or a name
+    /// When the catalog holds more than [`MOST_PHRASES`] phrases, or a name
     /// is no Rust identifier (the generated `Phrase` would not compile
     /// either).
     pub fn schema_part(&self) -> Result<Schema, SchemaError> {
-        let messages = self.messages();
+        let messages = self.phrases();
         if messages.is_empty() {
             return Ok(Schema {
                 types: Vec::new(),
@@ -60,8 +62,9 @@ impl Catalog {
         }
         if messages.len() > MOST_PHRASES {
             return Err(SchemaError::of(format!(
-                "the catalog holds {} texts; a phrase crosses to the shells as a union of \
-                 at most {MOST_PHRASES}",
+                "the catalog holds {} texts as phrases; a phrase crosses to the shells as a \
+                 union of at most {MOST_PHRASES} – a text a shell names itself is no phrase \
+                 in en.shell.ftl",
                 messages.len()
             )));
         }
@@ -161,8 +164,8 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::voffset;
-    use crate::Catalog;
-    use crate::test_catalog::three_messages;
+    use crate::test_catalog::{core_texts, shell_texts, three_messages, two_kinds};
+    use crate::{Catalog, Reach};
 
     /// The generated `Phrase` of a catalog under its schema name, and the
     /// message rooting it, as Rust the schema maps.
@@ -172,12 +175,12 @@ mod tests {
             .find("pub enum Phrase {")
             .expect("the tables declare Phrase");
         let end = start + tables[start..].find("\n}\n").expect("Phrase ends") + 3;
-        let phrase = tables[start..end].replace("pub enum Phrase {", "pub enum TextPhrase {");
+        let phrase = tables[start..end].replace("pub enum Phrase {", "pub enum CorePhrase {");
         let generated: Vec<syn::Item> = vec![
             syn::parse_str(&phrase).expect("the generated Phrase parses"),
             syn::parse_quote!(
                 pub struct PhraseMessage {
-                    pub phrase: TextPhrase,
+                    pub phrase: CorePhrase,
                 }
             ),
         ];
@@ -201,27 +204,27 @@ mod tests {
 
 namespace amboss;
 
-union TextPhrase { TextPhrase_Cancel, TextPhrase_TaskOn, TextPhrase_TasksCount }
+union CorePhrase { CorePhrase_Cancel, CorePhrase_TaskOn, CorePhrase_TasksCount }
 
-table PhraseMessage {
-  phrase: TextPhrase;
-}
+table CorePhrase_Cancel {}
 
-table TextPhrase_Cancel {}
-
-table TextPhrase_TaskOn {
+table CorePhrase_TaskOn {
   title: string (required);
   day: long;
 }
 
-table TextPhrase_TasksCount {
+table CorePhrase_TasksCount {
   count: long;
+}
+
+table PhraseMessage {
+  phrase: CorePhrase;
 }
 "
         );
     }
 
-    // Scenario: the generated `Phrase`, renamed `TextPhrase`, mapped by
+    // Scenario: the generated `Phrase`, renamed `CorePhrase`, mapped by
     // `amboss_schema` as an app's data enum is mapped: the same types, field
     // for field and slot for slot, as the catalog's part.
     #[test]
@@ -238,14 +241,14 @@ table TextPhrase_TasksCount {
     // changes no shell's type.
     #[test]
     fn a_catalog_without_values_is_a_union_too() {
-        let catalog = Catalog::parse(&[("en", "cancel = Cancel\ndone = Done\n")]).unwrap();
+        let catalog = core_texts("cancel = Cancel\ndone = Done\n");
         let part = catalog.schema_part().unwrap();
         assert!(matches!(
-            part.get("TextPhrase").map(|union| &union.shape),
+            part.get("CorePhrase").map(|union| &union.shape),
             Some(Shape::Union(members)) if members.len() == 2
         ));
         assert!(
-            emit_fbs(&mapped_by_the_schema(&catalog).types).contains("enum TextPhrase : ubyte")
+            emit_fbs(&mapped_by_the_schema(&catalog).types).contains("enum CorePhrase : ubyte")
         );
     }
 
@@ -255,8 +258,8 @@ table TextPhrase_TasksCount {
     fn the_writer_writes_the_parts_slots() {
         let catalog = three_messages();
         let part = catalog.schema_part().unwrap();
-        let Some(Shape::Table(fields)) = part.get("TextPhrase_TaskOn").map(|t| &t.shape) else {
-            panic!("TextPhrase_TaskOn is a table");
+        let Some(Shape::Table(fields)) = part.get("CorePhrase_TaskOn").map(|t| &t.shape) else {
+            panic!("CorePhrase_TaskOn is a table");
         };
         let slots: Vec<(String, usize)> = fields
             .iter()
@@ -284,7 +287,7 @@ table TextPhrase_TasksCount {
     // member, which `flatc` would refuse.
     #[test]
     fn a_catalog_without_texts_has_no_part() {
-        let catalog = Catalog::parse(&[("en", "")]).unwrap();
+        let catalog = shell_texts("");
         assert!(catalog.schema_part().unwrap().types.is_empty());
     }
 
@@ -323,13 +326,89 @@ table TextPhrase_TasksCount {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    // Scenario: 256 texts. A union's tag is a `ubyte`: refused, saying so.
+    // Scenario: two phrases beside three shell texts. The part is the
+    // union of the two phrases' tables, in their file's order; no shell
+    // text is in it.
+    #[test]
+    fn the_part_holds_no_shell_text() {
+        assert_eq!(
+            two_kinds().schema_part_fbs().unwrap(),
+            "// Generated by Amboss from the app's Rust types: do not edit.
+
+namespace amboss;
+
+union CorePhrase { CorePhrase_Saved, CorePhrase_Lost }
+
+table CorePhrase_Lost {
+  count: long;
+}
+
+table CorePhrase_Saved {}
+
+table PhraseMessage {
+  phrase: CorePhrase;
+}
+"
+        );
+    }
+
+    // Scenario: 255 phrases and 256 shell texts. The phrases are as many
+    // as a union holds, the shell texts more: the part builds, no shell
+    // text in it.
+    #[test]
+    fn the_shell_texts_do_not_count_against_the_union() {
+        let core: String = (0..255)
+            .map(|n| format!("text-n{n} = Text {n}\n"))
+            .collect();
+        let shell: String = (255..511)
+            .map(|n| format!("text-n{n} = Text {n}\n"))
+            .collect();
+        let catalog =
+            Catalog::parse(&[("en", Reach::Core, &core), ("en", Reach::Shell, &shell)]).unwrap();
+        assert_eq!(catalog.messages().len(), 511);
+        let part = catalog.schema_part().unwrap();
+        assert!(matches!(
+            part.get("CorePhrase").map(|union| &union.shape),
+            Some(Shape::Union(members)) if members.len() == 255
+        ));
+        assert!(part.get("CorePhrase_TextN255").is_none());
+    }
+
+    // Scenario: 256 phrases beside a shell text. Refused, counting the
+    // phrases alone and naming the file whose texts are none.
+    #[test]
+    fn more_phrases_than_a_union_holds_are_refused_beside_shell_texts() {
+        let core: String = (0..256)
+            .map(|n| format!("text-n{n} = Text {n}\n"))
+            .collect();
+        let catalog = Catalog::parse(&[
+            ("en", Reach::Core, &core),
+            ("en", Reach::Shell, "tab-home = Home\n"),
+        ])
+        .unwrap();
+        let refused = catalog.schema_part().unwrap_err();
+        assert!(
+            refused.problems[0].contains("holds 256 texts as phrases"),
+            "{refused}"
+        );
+        assert!(refused.problems[0].contains("en.shell.ftl"), "{refused}");
+    }
+
+    // Scenario: a catalog whose texts are all shell texts has no part, as
+    // one without texts.
+    #[test]
+    fn a_catalog_of_shell_texts_alone_has_no_part() {
+        let catalog = shell_texts("tab-home = Home\n");
+        assert!(catalog.schema_part().unwrap().types.is_empty());
+    }
+
+    // Scenario: 256 phrases. A union's tag is a `ubyte`: refused, saying so.
     #[test]
     fn more_texts_than_a_union_holds_are_refused() {
         let english: String = (0..256)
             .map(|n| format!("text-n{n} = Text {n}\n"))
             .collect();
-        let catalog = Catalog::parse(&[("en", &english)]).unwrap();
+        let catalog = core_texts(&english);
         let refused = catalog.schema_part().unwrap_err();
         assert!(refused.problems[0].contains("holds 256 texts"), "{refused}");
     }

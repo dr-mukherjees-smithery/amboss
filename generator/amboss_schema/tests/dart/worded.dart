@@ -46,20 +46,42 @@ $core.FormatException _unknownMember($core.String union) =>
 $core.FormatException _unknownValue($core.String enumeration) =>
     $core.FormatException('$enumeration holds a value this build does not know');
 
-/// The generated `TextPhrase`.
-sealed class TextPhrase {
-  static TextPhrase? _of($core.int? Function() tag, $core.Object? Function() table) {
+/// The generated `CorePhrase`.
+sealed class CorePhrase {
+  static CorePhrase? _of($core.int? Function() tag, $core.Object? Function() table) {
     try {
       return switch (tag()) {
         null || 0 => null,
-        1 => TextPhrase_Lost._(_present(table(), 'TextPhrase') as $flat.TextPhraseLost),
-        2 => TextPhrase_Saved._(_present(table(), 'TextPhrase') as $flat.TextPhraseSaved),
-        _ => throw _unknownMember('TextPhrase'),
+        1 => CorePhrase_Lost._(_present(table(), 'CorePhrase') as $flat.CorePhraseLost),
+        2 => CorePhrase_Saved._(_present(table(), 'CorePhrase') as $flat.CorePhraseSaved),
+        _ => throw _unknownMember('CorePhrase'),
       };
     } on $core.StateError {
-      throw _unknownMember('TextPhrase');
+      throw _unknownMember('CorePhrase');
     }
   }
+}
+
+/// `CorePhrase::Lost`.
+final class CorePhrase_Lost implements CorePhrase {
+  CorePhrase_Lost._(this._flat);
+
+  /// The `CorePhrase_Lost` a buffer is rooted in.
+  factory CorePhrase_Lost($core.List<$core.int> bytes) => CorePhrase_Lost._($flat.CorePhraseLost(bytes));
+
+  final $flat.CorePhraseLost _flat;
+}
+
+/// `CorePhrase::Saved`.
+final class CorePhrase_Saved implements CorePhrase {
+  CorePhrase_Saved._(this._flat);
+
+  /// The `CorePhrase_Saved` a buffer is rooted in.
+  factory CorePhrase_Saved($core.List<$core.int> bytes) => CorePhrase_Saved._($flat.CorePhraseSaved(bytes));
+
+  final $flat.CorePhraseSaved _flat;
+
+  late final $core.int count = _flat.count;
 }
 
 /// `crate::fixture::Desk`.
@@ -71,9 +93,9 @@ final class Desk {
 
   final $flat.Desk _flat;
 
-  late final $core.List<TextPhrase> told = _list(_present(_flat.told, 'Desk.told'), (l0, i1) => _present(TextPhrase._of(() => l0[i1].valueType?.value, () => l0[i1].value), 'Desk.told[]'));
+  late final $core.List<CorePhrase> told = _list(_present(_flat.told, 'Desk.told'), (l0, i1) => _present(CorePhrase._of(() => l0[i1].valueType?.value, () => l0[i1].value), 'Desk.told[]'));
 
-  late final TextPhrase? latest = TextPhrase._of(() => _flat.latestType?.value, () => _flat.latest);
+  late final CorePhrase? latest = CorePhrase._of(() => _flat.latestType?.value, () => _flat.latest);
 
   late final Pinned pinned = Pinned._(_present(_flat.pinned, 'Desk.pinned'));
 
@@ -89,29 +111,7 @@ final class Pinned {
 
   final $flat.Pinned _flat;
 
-  late final TextPhrase notice = _present(TextPhrase._of(() => _flat.noticeType?.value, () => _flat.notice), 'Pinned.notice');
+  late final CorePhrase notice = _present(CorePhrase._of(() => _flat.noticeType?.value, () => _flat.notice), 'Pinned.notice');
 
   late final $core.int at = _flat.at;
-}
-
-/// `TextPhrase::Lost`.
-final class TextPhrase_Lost implements TextPhrase {
-  TextPhrase_Lost._(this._flat);
-
-  /// The `TextPhrase_Lost` a buffer is rooted in.
-  factory TextPhrase_Lost($core.List<$core.int> bytes) => TextPhrase_Lost._($flat.TextPhraseLost(bytes));
-
-  final $flat.TextPhraseLost _flat;
-}
-
-/// `TextPhrase::Saved`.
-final class TextPhrase_Saved implements TextPhrase {
-  TextPhrase_Saved._(this._flat);
-
-  /// The `TextPhrase_Saved` a buffer is rooted in.
-  factory TextPhrase_Saved($core.List<$core.int> bytes) => TextPhrase_Saved._($flat.TextPhraseSaved(bytes));
-
-  final $flat.TextPhraseSaved _flat;
-
-  late final $core.int count = _flat.count;
 }

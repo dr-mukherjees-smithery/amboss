@@ -1071,9 +1071,9 @@ const WORDED: &str = r#"
 
 /// The phrases' part as the catalog writes it (`amboss_i18n_catalog`'s
 /// `Catalog::schema_part`) for two texts: `lost` without values, `saved`
-/// with a number – the union `TextPhrase` of a table each.
+/// with a number – the union `CorePhrase` of a table each.
 fn phrases_part() -> Schema {
-    let union: syn::Ident = parse_quote!(TextPhrase);
+    let union: syn::Ident = parse_quote!(CorePhrase);
     let table = |variant: &str, fields: Vec<Field>| CrossingType {
         name: format!("{PHRASE_UNION}_{variant}"),
         origin: Origin::Variant {
@@ -1092,11 +1092,11 @@ fn phrases_part() -> Schema {
                 shape: Shape::Union(vec![
                     UnionMember {
                         variant: parse_quote!(Lost),
-                        table: "TextPhrase_Lost".to_string(),
+                        table: "CorePhrase_Lost".to_string(),
                     },
                     UnionMember {
                         variant: parse_quote!(Saved),
-                        table: "TextPhrase_Saved".to_string(),
+                        table: "CorePhrase_Saved".to_string(),
                     },
                 ]),
             },
@@ -1131,7 +1131,7 @@ fn worded_schema() -> Schema {
 }
 
 // Scenario: a worded type a view holds – in a vector, in an option, nested
-// in a table – crosses as the union `TextPhrase` of the phrases' part:
+// in a table – crosses as the union `CorePhrase` of the phrases' part:
 // each field holds the union (two slots, its tag and its table), a vector
 // of it an entry each; the worded type is no type of the schema, its own
 // fields cross nowhere; the view's other fields as they are.
@@ -1142,18 +1142,18 @@ fn a_worded_type_in_a_view_is_the_phrase_union() {
         fields(&schema, "Desk"),
         field_list(&[
             ("told", "[NoticeEntry]", 0),
-            ("latest", "TextPhrase", 1),
+            ("latest", "CorePhrase", 1),
             ("pinned", "Pinned", 3),
             ("count", "uint", 4),
         ])
     );
     assert_eq!(
         fields(&schema, "Pinned"),
-        field_list(&[("notice", "TextPhrase", 0), ("at", "uint", 2)])
+        field_list(&[("notice", "CorePhrase", 0), ("at", "uint", 2)])
     );
     assert_eq!(
         fields(&schema, "NoticeEntry"),
-        field_list(&[("value", "TextPhrase", 0)])
+        field_list(&[("value", "CorePhrase", 0)])
     );
     assert!(schema.get("Notice").is_none());
     assert!(schema.get("Notice_Saved").is_none());
@@ -1177,7 +1177,7 @@ fn a_worded_type_needs_the_phrases_part() {
         error.problems,
         [
             "`Notice` is marked `#[amboss::worded]`: it crosses as its phrase, the union \
-          `TextPhrase` of the phrases' part – merge it in (`amboss_i18n_catalog`'s \
+          `CorePhrase` of the phrases' part – merge it in (`amboss_i18n_catalog`'s \
           `Catalog::schema_part`)"
         ]
     );

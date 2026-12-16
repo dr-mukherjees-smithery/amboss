@@ -344,10 +344,10 @@ pub fn cycle_ends(_args: TokenStream, item: TokenStream) -> TokenStream {
 /// platform fact's command. (A job run's own command needs no mark: its
 /// `#[job_run(…)]` says it.) It has no turn: it runs when its step comes.
 ///
-/// The macros that make a shell's surface – `generate_uniffi_api` and
-/// `generate_frb_api` – leave it out of the shell's events, and both
-/// refuse a command taking a `Result` among its arguments that does not
-/// carry it: a shell has no answer to give. `generate_core_api` makes no
+/// The macro that makes a shell's surface – `generate_uniffi_api` – leaves
+/// it out of the shell's events, and refuses a command taking a `Result`
+/// among its arguments that does not carry it: a shell has no answer to
+/// give. `generate_core_api` makes no
 /// shell surface and does not check that rule – it refuses the mark beside
 /// `#[ordered]` and beside `#[job_run(…)]` only –, so an app with no shell
 /// macro is not told of a missing mark.
@@ -648,9 +648,9 @@ pub fn validated(args: TokenStream, item: TokenStream) -> TokenStream {
 /// Marks a **worded type**: a struct or an enum of the core – a notice, a
 /// reason – that crosses to the shells as its phrase. Wherever a view holds
 /// it – a field, in an `Option`, a vector, a map, nested in a struct –, the
-/// schema holds the union `TextPhrase` of the app's phrases' part
+/// schema holds the union `CorePhrase` of the app's phrases' part
 /// (`amboss_i18n_catalog`'s `Catalog::schema_part`, which the codegen step
-/// merges in), and every typed layer reads the layer's `TextPhrase`, worded
+/// merges in), and every typed layer reads the layer's `CorePhrase`, worded
 /// by the files the catalog writes for it. The core knows no text: what it
 /// holds stays a typed value.
 ///
@@ -728,8 +728,8 @@ pub fn validated(args: TokenStream, item: TokenStream) -> TokenStream {
 /// refused, naming where. The mark stands on a struct or an enum without
 /// generic parameters – not beside [`macro@withheld`], whose values the
 /// phrase would hold – and takes nothing; it changes nothing else. A
-/// flutter_rust_bridge or UniFFI shell, which is handed the core's own
-/// types, is handed the value itself.
+/// UniFFI shell, which is handed the core's own types, is handed the value
+/// itself.
 #[proc_macro_attribute]
 pub fn worded(args: TokenStream, item: TokenStream) -> TokenStream {
     generate_core_api_macro::worded::worded(args.into(), item.into()).into()
@@ -801,9 +801,8 @@ pub fn worded(args: TokenStream, item: TokenStream) -> TokenStream {
 /// `#[error("…{0}")]`, a getter's value. The mark stands on a struct or an
 /// enum that has values to withhold, without generic parameters, takes
 /// nothing, and does not stand beside [`macro@worded`] – a phrase holds its
-/// type's values. A flutter_rust_bridge or UniFFI shell, which is handed the
-/// core's own types, prints what its bridge's generator prints; so does the
-/// Dart layer.
+/// type's values. A UniFFI shell, which is handed the core's own types,
+/// prints what its bridge's generator prints; so does the Dart layer.
 #[proc_macro_attribute]
 pub fn withheld(args: TokenStream, item: TokenStream) -> TokenStream {
     generate_core_api_macro::withheld::withheld(args.into(), item.into()).into()
@@ -1079,55 +1078,6 @@ pub fn generate_core_api(args: TokenStream, item: TokenStream) -> proc_macro::To
         )
         .unwrap_or_else(|e| e.to_compile_error()),
     )
-}
-
-/// The flutter_rust_bridge side of an app's generated API, on the bridge
-/// crate's runtime struct: mirrors of the domain and query types named
-/// under `types:` and of `ProcessingError`, the commands Dart may fire (per
-/// model an enum of the bridge's own, without the internal commands,
-/// converted into the core's), and an async bridge method per query and per
-/// view (the `#[view]` functions of the files under `views:`). A command taking a capability's answer (a `Result`) is
-/// refused unless it is marked `#[internal]`. It makes no core API: that
-/// is `generate_core_api`'s.
-#[cfg(feature = "frb")]
-#[proc_macro_attribute]
-pub fn generate_frb_api(attr: TokenStream, item: TokenStream) -> proc_macro::TokenStream {
-    let args = proc_macro2::TokenStream::from(attr);
-    let original_item = proc_macro2::TokenStream::from(item.clone());
-    let struct_item = match syn::parse2::<syn::Item>(original_item.clone()) {
-        Ok(syn::Item::Struct(item_struct)) => item_struct,
-        Ok(other) => {
-            return syn::Error::new_spanned(
-                other,
-                "generate_frb_api can only be applied to structs",
-            )
-            .to_compile_error()
-            .into();
-        }
-        Err(error) => return error.to_compile_error().into(),
-    };
-
-    let mut segments: syn::punctuated::Punctuated<syn::PathSegment, syn::token::PathSep> =
-        syn::punctuated::Punctuated::new();
-    segments.push(syn::PathSegment {
-        ident: struct_item.ident.clone(),
-        arguments: syn::PathArguments::None,
-    });
-    let bridge_path = syn::Path {
-        leading_colon: None,
-        segments,
-    };
-
-    let generated = generate_frb_api_macro::generate_frb_api_macro_impl::generate_frb_api_impl(
-        args,
-        bridge_path,
-    )
-    .unwrap_or_else(|e| e.to_compile_error());
-
-    TokenStream::from(quote::quote! {
-        #original_item
-        #generated
-    })
 }
 
 /// The UniFFI bridge of an app, generated into the annotated inline module:

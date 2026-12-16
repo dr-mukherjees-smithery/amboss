@@ -1,4 +1,5 @@
-//! The catalog as Rust source: the `Phrase` enum with its ids, its values
+//! The catalog's phrases as Rust source – a shell text is none of it –:
+//! the `Phrase` enum with its ids, its values
 //! and the wordings of every language as static tables (`amboss_i18n`'s
 //! `Phrases`, which `amboss_i18n::text` words a phrase from), its writer as
 //! FlatBuffers (the phrases' part of the schema, `schema`), the app's
@@ -11,10 +12,19 @@ use std::fmt::Write;
 use crate::catalog::{ArgumentKind, Catalog, Message, Part, PluralCategory, Wording};
 
 impl Catalog {
-    /// The Rust source the app's crate includes.
+    /// The Rust source the app's crate includes: the phrases, no shell
+    /// text. A catalog without phrases gives a `Phrase` without variants.
     pub fn rust_tables(&self) -> String {
         let mut out = String::new();
-        let messages = self.messages();
+        let phrases = self.phrases();
+        let messages = phrases.as_slice();
+        // A `Phrase` without variants is matched by value: a reference
+        // counts as inhabited, so `match self {}` would not compile.
+        let matched = if messages.is_empty() {
+            "match *self {\n"
+        } else {
+            "match self {\n"
+        };
         let variants = |arm: &dyn Fn(&Message) -> String| -> String {
             messages
                 .iter()
@@ -31,7 +41,10 @@ impl Catalog {
         out.push_str("}\n\nimpl Phrase {\n");
 
         out.push_str("    /// The phrase's id in the translation files.\n");
-        out.push_str("    pub fn id(&self) -> &'static str {\n        match self {\n");
+        let _ = write!(
+            out,
+            "    pub fn id(&self) -> &'static str {{\n        {matched}"
+        );
         out.push_str(&variants(&|message| {
             format!(
                 "Phrase::{}{} => {:?}",
@@ -56,12 +69,16 @@ impl Catalog {
                 .iter()
                 .any(|message| matches!(message.wording(language), Some(Wording::Plural { .. })))
         });
-        let _ = write!(
-            out,
-            "    const TABLES: &'static [&'static [Option<amboss_i18n::Wording>]] = {{\n        \
-             use amboss_i18n::{{Part, {}Wording}};\n        &[\n",
-            if plural { "PluralCategory, " } else { "" }
-        );
+        out.push_str("    const TABLES: &'static [&'static [Option<amboss_i18n::Wording>]] = {\n");
+        // No import without a wording to name it: unused as well.
+        if !messages.is_empty() {
+            let _ = writeln!(
+                out,
+                "        use amboss_i18n::{{Part, {}Wording}};",
+                if plural { "PluralCategory, " } else { "" }
+            );
+        }
+        out.push_str("        &[\n");
         for language in self.all_languages() {
             out.push_str("            &[\n");
             for message in messages {
@@ -79,7 +96,7 @@ impl Catalog {
 
         out.push_str("    fn id(&self) -> &'static str {\n        Phrase::id(self)\n    }\n\n");
 
-        out.push_str("    fn index(&self) -> usize {\n        match self {\n");
+        let _ = write!(out, "    fn index(&self) -> usize {{\n        {matched}");
         for (index, message) in messages.iter().enumerate() {
             let _ = writeln!(
                 out,
@@ -90,7 +107,10 @@ impl Catalog {
         }
         out.push_str("        }\n    }\n\n");
 
-        out.push_str("    fn values(&self) -> Vec<amboss_i18n::Value> {\n        match self {\n");
+        let _ = write!(
+            out,
+            "    fn values(&self) -> Vec<amboss_i18n::Value> {{\n        {matched}"
+        );
         out.push_str(&variants(&|message| {
             let values: Vec<String> = message
                 .arguments()
@@ -113,10 +133,13 @@ impl Catalog {
         }));
         out.push_str("        }\n    }\n\n");
 
-        out.push_str(
+        let _ = write!(
+            out,
             "    fn write_flat(\n        &self,\n        \
-             fbb: &mut amboss_i18n::flatbuffers::FlatBufferBuilder<'_>,\n    \
-             ) -> amboss_i18n::PhraseOffset {\n        match self {\n",
+             {}: &mut amboss_i18n::flatbuffers::FlatBufferBuilder<'_>,\n    \
+             ) -> amboss_i18n::PhraseOffset {{\n        {matched}",
+            // Unused without a phrase to write.
+            if messages.is_empty() { "_fbb" } else { "fbb" }
         );
         for (index, message) in messages.iter().enumerate() {
             out.push_str(&flat_arm(index, message));
@@ -301,14 +324,73 @@ fn category_variant(category: PluralCategory) -> &'static str {
 mod tests {
     use pretty_assertions::assert_eq;
 
-    use crate::catalog::Catalog;
-    use crate::test_catalog::three_messages;
+    use crate::test_catalog::{core_texts, shell_texts, three_messages, two_kinds};
+
+    // Scenario: a catalog of two phrases beside three shell texts, one of
+    // them the only plural. The tables hold the two phrases – variants,
+    // wordings, the union's members 1 and 2 – and nothing of a shell
+    // text, not the plural's import either.
+    #[test]
+    fn the_tables_hold_no_shell_text() {
+        let tables = two_kinds().rust_tables();
+        assert!(
+            tables.contains(
+                "pub enum Phrase {\n    #[doc = \"Saved\"]\n    Saved,\n    \
+                 #[doc = \"Lost {count}\"]\n    Lost { count: i64 },\n}\n"
+            ),
+            "{tables}"
+        );
+        assert!(
+            tables.contains(
+                "            Phrase::Saved => 0,\n            Phrase::Lost { .. } => 1,\n"
+            ),
+            "{tables}"
+        );
+        assert!(
+            tables.contains("amboss_i18n::PhraseOffset::new(2, fbb.end_table(start))"),
+            "{tables}"
+        );
+        assert!(
+            tables.contains(
+                "        &[\n            &[\n                \
+                 Some(Wording::Plain(&[Part::Text(\"Saved\")])),\n                \
+                 Some(Wording::Plain(&[Part::Text(\"Lost \"), Part::Argument(0)])),\n            \
+                 ],\n"
+            ),
+            "{tables}"
+        );
+        for absent in [
+            "TabHome",
+            "PhotoOf",
+            "PhotosCount",
+            "Photo",
+            "PluralCategory",
+        ] {
+            assert!(!tables.contains(absent), "{absent} in {tables}");
+        }
+    }
+
+    // Scenario: a catalog whose texts are all shell texts. `Phrase` has no
+    // variant, and each of its functions matches it by value, which
+    // compiles for an enum without variants; nothing is named that would
+    // be unused – no import of the wordings' types, no builder.
+    #[test]
+    fn a_catalog_of_shell_texts_alone_has_a_phrase_without_variants() {
+        let catalog = shell_texts("tab-home = Home\n");
+        let tables = catalog.rust_tables();
+        assert!(tables.contains("pub enum Phrase {\n}\n"), "{tables}");
+        assert_eq!(tables.matches("match *self {\n        }").count(), 4);
+        assert!(!tables.contains("match self"), "{tables}");
+        assert!(tables.contains("        _fbb: &mut"), "{tables}");
+        assert!(!tables.contains("use amboss_i18n::{"), "{tables}");
+        assert!(!tables.contains("Home"), "{tables}");
+    }
 
     // Scenario: a catalog without a plural – its tables import no
     // `PluralCategory`, which the app's build would warn of unused.
     #[test]
     fn the_tables_without_a_plural_import_no_plural_category() {
-        let catalog = Catalog::parse(&[("en", "cancel = Cancel\n")]).expect("the test catalog");
+        let catalog = core_texts("cancel = Cancel\n");
         let tables = catalog.rust_tables();
         assert!(
             tables.contains("use amboss_i18n::{Part, Wording};"),

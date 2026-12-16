@@ -817,7 +817,7 @@ fn notices() -> NoticesView {
 }
 
 /// A phrase as the writer laid it out: its tag, and a shelved notice's
-/// title and count – `TextPhrase_Shelved { title, count }`, the catalog's
+/// title and count – `CorePhrase_Shelved { title, count }`, the catalog's
 /// slots.
 fn phrase_read(
     union: Option<amboss_core::flat::FlatUnion<'_>>,

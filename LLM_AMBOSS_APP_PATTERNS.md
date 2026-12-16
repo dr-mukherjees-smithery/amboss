@@ -17,7 +17,7 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
 | `app_core/<sub_crate>/` | Sub-crate rule |
 | `app_wiring/`, `<app>_bridge` | Boundary patterns |
 | `app_wiring/i18n/`, a text of a shell | Texts |
-| `#[generate_core_api]`, the bridge macros | Generator patterns |
+| `#[generate_core_api]`, the bridge macro | Generator patterns |
 | a persisted field, a migration | SQL schema generation |
 | `tests/shell_integration_tests/` | The integration-test harness |
 
@@ -294,7 +294,7 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
 - The model holds what is told as a typed value, never a sentence: the
   shell words it from the app's catalog (R *Localization*). Mark that
   type `#[amboss::worded]`: a view holding it crosses its phrase
-  (`TextPhrase`) to the shells, worded by the bridge's `Phrasing`; it
+  (`CorePhrase`) to the shells, worded by the bridge's `Phrasing`; it
   never is a command's argument or a query's result (refused). R *A
   worded type crosses as its phrase*.
 - No capability tells the user: that is a second channel past the
@@ -457,12 +457,21 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
   (`OpenOutcome_Failed.may_open_again`); the error of a store, a load, the
   migrations or a panic is `ProcessingError::NotOpened { reason, error }`.
 - "Start fresh" after a failed open is setting the state aside, never a
-  delete: `amboss_persistence::set_aside_state(db_path, now_ms)` (a FRB
+  delete: `amboss_persistence::set_aside_state(db_path, now_ms)` (a Rust
   bridge's own sync function), or the transport's
   `AmbossShellRuntime.setAside` – then open again. Refused, it says its
   kind typed (`NotSetAside`: no state, no free name, not renamed – the
   C ABI's statuses 32 to 34). The words of the start-failed screen are the
   app's catalog.
+- "Delete all data" while the runtime runs is a deletion at the next
+  open – a runtime is not closed and reopened in the process: the shell
+  asks for it (`AmbossShellRuntime.deleteAtNextOpen(dbPath)`, a marker
+  beside the database) and ends the process or asks the user to; the
+  app's `BytesRuntime::open` calls
+  `amboss_persistence::delete_if_asked(db_path, also)` – `also` the app's
+  own folders of the state, such as a staging folder – before its store
+  opens, and fails the open where a file is not deleted (`NotDeleted`, the
+  marker kept).
   The open starts nothing that steps the runtime (no jobs, no platform
   events): that waits for `start`, so the answer's views stay current
   until the shell listens.
@@ -580,12 +589,31 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
 
 ## Texts (`app_wiring/i18n/`)
 
-- One set of texts for every shell: `locales/<tag>.ftl`, English
-  (`en.ftl`) the source. No shell holds a translation; the generated
-  files of a shell are never edited.
-- **Adding a text**: `id = English text` in `en.ftl`; the crate's
-  `build.rs` (`build_phrases`) makes the `Phrase` variant, its arguments
-  typed. Then the app's `xtask`, then the shell's own generation.
+- One set of texts for every shell, two files per language in
+  `locales/`: `<tag>.core.ftl` and `<tag>.shell.ftl`, English the
+  source. No shell holds a translation; the generated files of a shell
+  are never edited.
+- **Two kinds of text, the file says which.** A *phrase* is told by the
+  core (a notice, a reason) and may cross in a view: a message of
+  `<tag>.core.ftl`. A *shell text* is named by a shell alone (a title, a
+  button): a message of `<tag>.shell.ftl`. `en.shell.ftl` is required;
+  `en.core.ftl` is there where the core tells something. A language has
+  either file or both, a text translated in the file its English text is
+  in; a plain `<tag>.ftl` is refused, and so is an id in both files of a
+  language. Put every text no told value maps to in the shell's file:
+  `Phrase` and the union `CorePhrase` hold phrases only.
+- **At most 255 core texts**, because a FlatBuffers union's type tag is
+  one byte. Shell texts are not limited.
+- **Adding a text**: `id = English text` in the English file of its
+  kind; for a phrase the crate's `build.rs` (`build_phrases`) makes the
+  `Phrase` variant, its arguments typed. Then the app's `xtask`, then the
+  shell's own generation.
+- **Naming a shell text**: by the platform's own files, which hold both
+  kinds (`String(localized:)`, `R.string.<id>`, `AppLocalizations`), or –
+  a Swift or Kotlin shell on its typed layer – by the generated
+  `ShellPhrase` (`ShellPhrase.tabHome.text`,
+  `ShellPhrase_TabHome.text(context)`), shaped as `CorePhrase`: moving a
+  text between the kinds changes the type's name at the call alone.
 - **One phrase per whole sentence.** No sentence from translated parts,
   no stand-in word where a value is missing: each case is a text of its
   own, so a language orders it as it wants. A count is ONE choice on the
@@ -598,13 +626,13 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
   `match` and the phrase's writer (`phrase_of(value).write_flat(fbb)`)
   and hands it as the capabilities' last argument; the `xtask` merges the
   catalog's `schema_part()` into every shell's files. A shell reads
-  `TextPhrase` and words it with the catalog's generated `text`.
-- The three writers (`write_apple`, `write_android`, `write_flutter`)
+  `CorePhrase` and words it with the catalog's generated `text`.
+- The three writers (`write_apple`, `write_android`, `write_flutter_typed`)
   are called by the app's `xtask`: each writes one platform's files and
   the wording of a `Phrase` there. The bridge mirrors `Phrase` with
   `for_each_phrase!`. Rust words with `text(language, &phrase)`.
 - A text a language lacks shows in English and warns; `I18N_STRICT=1`
-  refuses it.
+  refuses it, naming the file that lacks it.
 - Reference: R *Localization*.
 
 ---
@@ -642,26 +670,15 @@ the app's. Examples use invented names (`TodoModel`, `add_item`).
 - A generator bug or missing shape is fixed in Amboss, with its tests
   (R *Building and testing*), next to the app's change.
 
-### The bridge macros
+### The bridge macro
 
-- Both read the same surface (which commands and queries cross, which
-  arguments travel, which views are read first); they differ only in
-  rendering. Crossing rules:
+- It reads the shell surface (which commands and queries cross, which
+  arguments travel, which views are read first). Crossing rules:
   - every command but an internal one (`#[internal]`, `#[job_run]`,
     `#[platform_event]`);
   - a command with a `Result` among its arguments is refused unmarked;
   - a command a shell emits an event for takes only what a shell can give;
   - list the view files under `views:` of the bridge macro too.
-- **flutter_rust_bridge** – `#[generate_frb_api]` on the bridge's
-  runtime struct, feature `frb`: mirrors of the listed `types:`, the
-  commands Dart may emit an event for, one async method per query and view
-  (`views__<view>`), `ViewKind`, `ViewSeed`, `QueryBridge`.
-  - A `try_new` of a mirrored type returns a `Result`; the macro panics
-    on any other return type.
-  - After every change of the surface run the app's code generation;
-    judge the bridge's health only on freshly generated bindings. A
-    wrong word in `#[frb(…)]` compiles in Rust and fails there.
-  - Reference: G *flutter_rust_bridge shell macro*.
 - **UniFFI** – `#[generate_uniffi_api]` on an inline module of the
   bridge crate, feature `uniffi`: the shell's `Event`,
   `TryFrom<Event> for Events`, async `views_<view>` and

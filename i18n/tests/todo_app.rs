@@ -2,7 +2,7 @@
 //! (`todo_app/locales`) and the Rust generated from them
 //! (`todo_app/phrases.rs`), included as an app's crate includes its own;
 //! and a Rust shell's typed layer of the phrases' schema part with its
-//! `TextPhrase::text` (`todo_app/rust_layer.rs`, `todo_app/text_phrase.rs`),
+//! `CorePhrase::text` (`todo_app/rust_layer.rs`, `todo_app/core_phrase.rs`),
 //! included as a Rust shell includes them.
 
 use std::fs;
@@ -17,7 +17,7 @@ mod phrases {
 #[allow(dead_code, reason = "the generated layer: all a shell may read")]
 mod layer {
     include!("todo_app/rust_layer.rs");
-    include!("todo_app/text_phrase.rs");
+    include!("todo_app/core_phrase.rs");
 }
 
 use amboss_core::flat::FlatBuffer;
@@ -66,7 +66,7 @@ fn regenerate_phrases() {
 
 /// A Rust shell's files of the fixture: its typed layer of the catalog's
 /// schema part, read with `amboss_core::flat`, and the layer's
-/// `TextPhrase` worded by the tables of `crate::phrases`.
+/// `CorePhrase` worded by the tables of `crate::phrases`.
 fn generated_rust_shell() -> [(&'static str, String); 2] {
     let catalog = amboss_i18n_catalog::read_locales(&fixture().join("locales")).unwrap();
     let layer =
@@ -74,7 +74,7 @@ fn generated_rust_shell() -> [(&'static str, String); 2] {
     [
         ("rust_layer.rs", layer),
         (
-            "text_phrase.rs",
+            "core_phrase.rs",
             catalog.rust_typed_phrase("todo_app/locales", "crate::phrases"),
         ),
     ]
@@ -99,7 +99,7 @@ fn the_included_rust_shell_files_are_the_generated_ones() {
 // Rust shell's files the drift test above compares and this test binary
 // includes.
 #[test]
-#[ignore = "writes tests/todo_app/rust_layer.rs and text_phrase.rs"]
+#[ignore = "writes tests/todo_app/rust_layer.rs and core_phrase.rs"]
 fn regenerate_rust_shell() {
     for (name, generated) in generated_rust_shell() {
         fs::write(fixture().join(name), generated).unwrap();
@@ -128,20 +128,20 @@ fn tag_of(table: &str) -> u8 {
         .unwrap()
         .schema_part()
         .unwrap();
-    match part.get("TextPhrase").map(|crossing| &crossing.shape) {
+    match part.get("CorePhrase").map(|crossing| &crossing.shape) {
         Some(Shape::Union(members)) => members
             .iter()
             .position(|member| member.table == table)
             .and_then(|index| u8::try_from(index + 1).ok())
             .expect("the table is a member"),
-        shape => panic!("`TextPhrase` is no union of the part: {shape:?}"),
+        shape => panic!("`CorePhrase` is no union of the part: {shape:?}"),
     }
 }
 
 // Scenario: a phrase with a text and a number written as FlatBuffers, and
 // read back with the runtime's checked reader at the slots of the
 // catalog's schema part: rooted in `PhraseMessage`, the union's tag is the
-// phrase's place in the English file, each value at its field's voffset;
+// phrase's place in the core's English file, each value at its field's voffset;
 // a phrase without values is its tag and an empty table.
 #[test]
 fn a_phrase_crosses_as_the_bytes_of_the_schema_part() {
@@ -160,9 +160,9 @@ fn a_phrase_crosses_as_the_bytes_of_the_schema_part() {
         .union(PHRASE_TYPE_VOFFSET, PHRASE_VOFFSET)
         .unwrap()
         .expect("the message holds a phrase");
-    assert_eq!(phrase.tag, tag_of("TextPhrase_TitleAndDay"));
+    assert_eq!(phrase.tag, tag_of("CorePhrase_TitleAndDay"));
     assert_eq!(phrase.tag, 3);
-    let fields = voffsets("TextPhrase_TitleAndDay");
+    let fields = voffsets("CorePhrase_TitleAndDay");
     assert_eq!(fields, [("title".to_string(), 4), ("day".to_string(), 6)]);
     assert_eq!(phrase.table.string(fields[0].1).unwrap(), Some("Reise"));
     assert_eq!(phrase.table.scalar::<i64>(fields[1].1, 0).unwrap(), 12);
@@ -175,7 +175,7 @@ fn a_phrase_crosses_as_the_bytes_of_the_schema_part() {
         .union(PHRASE_TYPE_VOFFSET, PHRASE_VOFFSET)
         .unwrap()
         .expect("the message holds a phrase");
-    assert_eq!(phrase.tag, tag_of("TextPhrase_Cancel"));
+    assert_eq!(phrase.tag, tag_of("CorePhrase_Cancel"));
     assert_eq!(phrase.table.string(4).unwrap(), None);
 }
 

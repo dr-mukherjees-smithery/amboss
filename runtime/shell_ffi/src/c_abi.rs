@@ -20,8 +20,8 @@ use std::sync::Arc;
 
 use crate::{
     Bytes, BytesRuntime, Pulled, Refusal, Shell, Tell, ViewDigest, ask_query, call_function,
-    emit_event, halves, hand, lifecycle, off_thread, open_runtime, pull_view, save_after,
-    set_aside_at, status, untold, whole,
+    delete_at_next_open, emit_event, halves, hand, lifecycle, off_thread, open_runtime, pull_view,
+    save_after, set_aside_at, status, untold, whole,
 };
 
 /// The runtime behind a handle, as C sees it: opaque. The handle is an
@@ -644,6 +644,43 @@ pub unsafe extern "C" fn amboss_shell_set_aside(
         .and_then(|path| set_aside_at(path, at_ms));
     let (status, bytes) = match set_aside {
         Ok(path) => (status::ANSWERED, hand(Bytes::Own(path.into_bytes()))),
+        Err(refusal) => (refusal.status(), hand(refusal.into_bytes())),
+    };
+    if out.is_null() {
+        // SAFETY: bytes just handed and shown to nobody.
+        unsafe { crate::amboss_shell_bytes_free(bytes.token) };
+    } else {
+        // SAFETY: the caller's contract; the shell gives the token back.
+        unsafe { out.write(bytes) };
+    }
+    status
+}
+
+/// `amboss_shell_delete_at_next_open`: asks for the app's state at
+/// `db_path` (UTF-8, the open message's path) to be deleted at the next
+/// open – a marker beside the database, which the app's open hands
+/// `amboss_persistence::delete_if_asked` before its store opens – on the
+/// calling thread, no handle: the runtime that is open goes on as it is.
+/// `ANSWERED` with no bytes, or why the call was not made (`NOT_MADE`, the
+/// reason UTF-8 in `out`, handed with a token): a path that is no UTF-8 or
+/// blank, a marker not written. Exported from this crate itself: it needs
+/// no app.
+///
+/// # Safety
+///
+/// `db_path` points at `db_path_len` bytes that stay unchanged during the
+/// call; `out` is null or writable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn amboss_shell_delete_at_next_open(
+    db_path: *const u8,
+    db_path_len: usize,
+    out: *mut HandedBytes,
+) -> i32 {
+    // SAFETY: the caller's contract; read during the call.
+    let asked =
+        unsafe { input(db_path, db_path_len, "the database's path") }.and_then(delete_at_next_open);
+    let (status, bytes) = match asked {
+        Ok(()) => (status::ANSWERED, hand(Bytes::Own(Vec::new()))),
         Err(refusal) => (refusal.status(), hand(refusal.into_bytes())),
     };
     if out.is_null() {

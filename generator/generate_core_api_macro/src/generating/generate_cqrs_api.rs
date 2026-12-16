@@ -4,7 +4,6 @@ use parse_rust_file_macro::parsing::extract_type::SnakeCaseIdent;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
 use syn::{ItemEnum, ItemImpl, Path, Type, TypeParamBound, Variant, parse_quote};
 
 use crate::generating::cqrs_data::{ArgSource, Cqrs, CqrsSig, Receiver};
@@ -41,35 +40,6 @@ impl quote::ToTokens for CqrsApi {
             query_api.queries_impl.to_tokens(tokens);
         }
     }
-}
-
-/// Derive a `.rs` file location from a module path (e.g. `app_core::domain::todo_model` -> `app_core/src/domain/todo_model.rs`).
-pub fn module_path_to_file_location(path: &Path) -> String {
-    let segments: Vec<String> = path
-        .segments
-        .iter()
-        .map(|seg| seg.ident.to_string())
-        .collect();
-    if segments.is_empty() {
-        panic!("Module path must contain at least one segment");
-    }
-
-    let mut iter = segments.into_iter();
-    let first = iter.next().expect("segments not empty");
-
-    let mut file_path = PathBuf::new();
-    if first != "crate" {
-        file_path.push(first);
-    }
-    file_path.push("src");
-    for seg in iter {
-        file_path.push(seg);
-    }
-    file_path.set_extension("rs");
-    file_path
-        .to_str()
-        .unwrap_or_else(|| panic!("Cannot convert path to string: {:?}", file_path))
-        .to_string()
 }
 
 pub(crate) fn generate_cqrs_api_for_all_models(

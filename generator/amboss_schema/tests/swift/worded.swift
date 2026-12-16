@@ -154,38 +154,38 @@ fileprivate func _known<E: Swift.RawRepresentable>(
   return value
 }
 
-/// The generated `TextPhrase`.
-public enum TextPhrase: Swift.Sendable, Swift.Hashable {
+/// The generated `CorePhrase`.
+public enum CorePhrase: Swift.Sendable, Swift.Hashable {
   case lost
   case saved(count: Swift.Int64)
 
   /// The member `__tag` names, its table `__u`; `nil` for none.
   fileprivate static func _read(
     _ __tag: Swift.UInt8, _ __u: _Table?, _ __at: Swift.String
-  ) throws -> TextPhrase? {
+  ) throws -> CorePhrase? {
     switch __tag {
     case 0:
       return nil
     case 1:
       _ = try _present(__u, __at)
-      return TextPhrase.lost
+      return CorePhrase.lost
     case 2:
       let __t = try _present(__u, __at)
-      return TextPhrase.saved(count: __t.scalar(4, Swift.Int64(0)))
+      return CorePhrase.saved(count: __t.scalar(4, Swift.Int64(0)))
     default:
-      throw AmbossReadError.unknown(at: "TextPhrase", value: Swift.Int(__tag))
+      throw AmbossReadError.unknown(at: "CorePhrase", value: Swift.Int(__tag))
     }
   }
 }
 
 /// `crate::fixture::Desk`.
 public struct Desk: Swift.Sendable, Swift.Hashable {
-  public let told: [TextPhrase]
-  public let latest: TextPhrase?
+  public let told: [CorePhrase]
+  public let latest: CorePhrase?
   public let pinned: Pinned
   public let count: Swift.UInt32
 
-  public init(told: [TextPhrase], latest: TextPhrase? = nil, pinned: Pinned, count: Swift.UInt32) {
+  public init(told: [CorePhrase], latest: CorePhrase? = nil, pinned: Pinned, count: Swift.UInt32) {
     self.told = told
     self.latest = latest
     self.pinned = pinned
@@ -203,8 +203,8 @@ public struct Desk: Swift.Sendable, Swift.Hashable {
   }
 
   fileprivate init(_read __t: _Table) throws {
-    self.told = try _present(__t.tables(4, { (__e0: _Table) -> TextPhrase in try _present(TextPhrase._read(__e0.scalar(4, Swift.UInt8(0)), __e0.table(6), "Desk.told[]"), "Desk.told[]") }), "Desk.told")
-    self.latest = try TextPhrase._read(__t.scalar(6, Swift.UInt8(0)), __t.table(8), "Desk.latest")
+    self.told = try _present(__t.tables(4, { (__e0: _Table) -> CorePhrase in try _present(CorePhrase._read(__e0.scalar(4, Swift.UInt8(0)), __e0.table(6), "Desk.told[]"), "Desk.told[]") }), "Desk.told")
+    self.latest = try CorePhrase._read(__t.scalar(6, Swift.UInt8(0)), __t.table(8), "Desk.latest")
     self.pinned = try Pinned(_read: _present(__t.table(10), "Desk.pinned"))
     self.count = __t.scalar(12, Swift.UInt32(0))
   }
@@ -212,10 +212,10 @@ public struct Desk: Swift.Sendable, Swift.Hashable {
 
 /// `crate::fixture::Pinned`.
 public struct Pinned: Swift.Sendable, Swift.Hashable {
-  public let notice: TextPhrase
+  public let notice: CorePhrase
   public let at: Swift.UInt32
 
-  public init(notice: TextPhrase, at: Swift.UInt32) {
+  public init(notice: CorePhrase, at: Swift.UInt32) {
     self.notice = notice
     self.at = at
   }
@@ -231,7 +231,7 @@ public struct Pinned: Swift.Sendable, Swift.Hashable {
   }
 
   fileprivate init(_read __t: _Table) throws {
-    self.notice = try _present(TextPhrase._read(__t.scalar(4, Swift.UInt8(0)), __t.table(6), "Pinned.notice"), "Pinned.notice")
+    self.notice = try _present(CorePhrase._read(__t.scalar(4, Swift.UInt8(0)), __t.table(6), "Pinned.notice"), "Pinned.notice")
     self.at = __t.scalar(8, Swift.UInt32(0))
   }
 }

@@ -17,6 +17,11 @@ android {
     }
 
     sourceSets["main"].java.setSrcDirs(listOf("src/main/java"))
+    sourceSets["test"].java.setSrcDirs(listOf("src/test/java"))
+
+    // The tests make activities and contexts of the stub framework: its
+    // methods answer their defaults instead of throwing.
+    testOptions { unitTests.isReturnDefaultValues = true }
 }
 
 kotlin {
@@ -28,4 +33,5 @@ kotlin {
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib")
     implementation("androidx.core:core-ktx:1.13.1")
+    testImplementation("junit:junit:4.13.2")
 }

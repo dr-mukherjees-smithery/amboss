@@ -74,6 +74,24 @@ struct ShellCallTests {
         #expect(amboss_shell_stub_freed() == freedBefore + 5)
     }
 
+    // Scenario: a shell asks for the state's deletion at the next open –
+    // answered –, where the stub's marker is not written, and with no
+    // path: the others throw why; every answer is given back.
+    @Test func aDeletionAskedForAnswersOrThrowsWhy() throws {
+        let handedBefore = amboss_shell_stub_handed()
+        let freedBefore = amboss_shell_stub_freed()
+
+        try AmbossShellRuntime.deleteAtNextOpen(dbPath: "state.db")
+        #expect(throws: ShellFailure.notMade(reason: "locked: the marker was not written")) {
+            try AmbossShellRuntime.deleteAtNextOpen(dbPath: "locked")
+        }
+        #expect(throws: ShellFailure.notMade(reason: "no database's path")) {
+            try AmbossShellRuntime.deleteAtNextOpen(dbPath: "")
+        }
+        #expect(amboss_shell_stub_handed() == handedBefore + 3)
+        #expect(amboss_shell_stub_freed() == freedBefore + 3)
+    }
+
     // Scenario: an open hands its answer either way – the runtime and the
     // answer's bytes (the stub's: the views named), or the answer of an
     // open that failed –, each answer given back once it is freed; an open

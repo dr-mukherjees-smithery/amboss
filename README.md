@@ -200,12 +200,10 @@ You get:
 - one `ProcessingError` over all model errors; a shell reads it as an
   `ErrorMessage` – the error, and its display text as `message`;
 - the SQL schema, `sql_save` and `sql_load` for every model;
-- for a shell, one of the two shell generators: with the `frb` feature
-  `#[generate_frb_api]` – the flutter_rust_bridge mirrors, the commands
-  Dart may emit an event for and one async bridge method per query and view –, with the
-  `uniffi` feature `#[generate_uniffi_api]` – the shell's `Event`, an
-  exported async function per view and query, `ViewSeed`, `ViewKind` and
-  `dirty_views`. Neither offers a shell the internal commands.
+- for a UniFFI shell, with the `uniffi` feature `#[generate_uniffi_api]`
+  – the shell's `Event`, an exported async function per view and query,
+  `ViewSeed`, `ViewKind` and `dirty_views`. It offers a shell no internal
+  command.
 
 ### The marks: where each goes, and why
 
@@ -227,7 +225,7 @@ reach, and a struct whose fields are `pub` is read and built by them.
 | `#[amboss::shell_fn]` | a `pub fn` in a model-free sub-crate of the core | a pure function a shell calls synchronously, on its own thread, also once per frame: its `ShellFnKind`, its arguments and its value in the schema, the dispatcher `call_shell_fn`, a typed function in every layer's `ShellFns` – [Shell functions](#shell-functions) |
 | `#[amboss::shell_open]` | one struct or enum of the crate | what a shell opens the app with – the database's path, and what else the start needs from the platform: rooted in the schema's `OpenMessage { open }`, written by every typed layer's `ShellOpen.message(open:)`, read back by the generated `open_from_flat` (in `runtime_api`) in the bridge's `BytesRuntime::open` – [the transport](runtime/shell_ffi/README.md#the-open-message). Its values cross as a command's arguments: a `validated(by = …)` type's refusal is `RefusedArgument` |
 | `#[amboss::shell_start]` | one `pub fn` in a model-free sub-crate of the core, no parameters | the app's constants – what every shell takes from the core before it shows anything (a palette, a margin, a format): its return type joins the schema as `OpenAnswer.constants`, and the generated `open_answer_to_flat` calls it for every open's answer, a failed one's too. A shell function's purity and place, refused alike; no `Result`. Without the mark the answer has no `constants` field – [the open's answer](runtime/shell_ffi/README.md#the-opens-answer) |
-| `#[amboss::worded]` | a struct or an enum of the core that a view holds – a notice, a reason | it crosses as its phrase: wherever a view holds it the schema holds the union `TextPhrase` of the phrases' part, every typed layer reads the layer's `TextPhrase`, and the core's writer words it with the app's `Phrasing`, which the bridge hands with the capabilities (`AppCapabilitiesImpl::new`'s last argument – a bridge without one does not compile). In what a shell sends, a query's or a shell function's result, refused, naming where – [A worded type](#a-worded-type-crosses-as-its-phrase) |
+| `#[amboss::worded]` | a struct or an enum of the core that a view holds – a notice, a reason | it crosses as its phrase: wherever a view holds it the schema holds the union `CorePhrase` of the phrases' part, every typed layer reads the layer's `CorePhrase`, and the core's writer words it with the app's `Phrasing`, which the bridge hands with the capabilities (`AppCapabilitiesImpl::new`'s last argument – a bridge without one does not compile). In what a shell sends, a query's or a shell function's result, refused, naming where – [A worded type](#a-worded-type-crosses-as-its-phrase) |
 | `#[amboss::withheld]` | a struct or an enum whose values are never printed – a key, a sealed secret, a recovery phrase | it writes the type's `Debug` (`SealedRoot(withheld)`), so whatever holds it – an event the runtime logs – prints it so; every typed layer prints the same: Rust's `Debug`, Swift's `description`, `debugDescription` and `customMirror`, Kotlin's `toString`. Equality, bytes and schema are as without it – [A withheld type](#a-withheld-type-is-printed-as-its-name) |
 | `#[amboss::model]` | a model's `impl` block whose functions take fields | makes `#[field]` legal on parameters, where Rust allows no attribute of its own |
 | `#[field]` / `#[field(Model.field)]` | a parameter of a command, a query or a view | the function borrows one field – its own model's, or another's – not the model: the dispatch locks it once, a field borrowed `&mut` and `Ok` counts as changed. The model is named because a type does not name it (two models may hold fields of one type) |
@@ -415,8 +413,8 @@ contract is marked where it is declared.
 `Serialize` and `Display` write what they write – an error's text is the
 app's. The
 mark does not reach the Dart layer (an enum prints its case, a newtype
-its inner value; a class prints none), FRB's Dart classes and UniFFI's
-records, which print their fields.
+its inner value; a class prints none) and UniFFI's records, which print
+their fields.
 
 **Refused:**
 
@@ -560,8 +558,7 @@ follow-up that failed does not stop the others.
 [*Queries*](generator/readme.md#queries),
 [*Generated API surface*](generator/readme.md#generated-api-surface);
 which of them a shell may emit and ask:
-[*UniFFI shell macro*](generator/readme.md#uniffi-shell-macro-generate_uniffi_api),
-[*flutter_rust_bridge shell macro*](generator/readme.md#flutter_rust_bridge-shell-macro-generate_frb_api).
+[*UniFFI shell macro*](generator/readme.md#uniffi-shell-macro-generate_uniffi_api).
 
 ### Views and stale notices
 
@@ -818,7 +815,7 @@ impl OutsideModel {
 A command that takes a capability's answer as it came – a `Result` among
 its arguments (`title_written(&mut self, written: Result<(), String>)`) –
 is marked `#[internal]`: no shell has an answer to give, and the shell
-macros (`generate_uniffi_api`, `generate_frb_api`) refuse it unmarked. A
+macro `generate_uniffi_api` refuses it unmarked. A
 command may also name commands that follow without a call
 (`follow_up_events_in_sequence`, `follow_up_events_in_parallel`).
 
@@ -1607,9 +1604,9 @@ it is a validated type – made only by its own functions, marked
 out unkeyed, and it is built from them in their order (`amboss_build`)
 – Rust knows no friend crate, a sub-crate's type is read by the app's
 `api`. A struct without the mark is read and built by its fields,
-which the `api` must then see. A type the bridge mirrors (a command's
-argument, a query's answer) keeps its fields `pub`: FRB builds the
-original.
+which the `api` must then see. A type a bridge mirrors (a command's
+argument, a query's answer) keeps its fields `pub`: the bridge may build
+the original.
 
 | Shape | The marked fields | Stored as |
 |---|---|---|
@@ -1809,8 +1806,9 @@ std::thread::scope(|scope| {
 *For* an app's texts: one set of translations, whatever its shells are
 written in.
 
-The texts are the app's, in one crate of it: `locales/<tag>.ftl`, a
-Fluent file per language, English (`en.ftl`) the source. A text is
+The texts are the app's, in one crate of it: `locales/<tag>.core.ftl`
+and `locales/<tag>.shell.ftl`, two Fluent files per language, English
+(`en.core.ftl`, `en.shell.ftl`) the source. A text is
 `id = English text` with arguments (`{ $name }`, a number
 `{ NUMBER($day) }`), or ONE choice on a number
 (`{ $count -> [one] … *[other] … }`) with such texts inside; no terms,
@@ -1818,6 +1816,35 @@ attributes or references. A language's text takes exactly the English
 text's arguments and is a choice where English is one; two ids never
 share an English text. Whatever leaves that subset is refused with its
 file and id.
+
+A text is one of two kinds, and its file says which. A *phrase* is a text
+the core tells – a notice, a reason: a variant of `Phrase`, which may
+cross to a shell inside a view (below). The phrases are the messages of
+`<tag>.core.ftl`. A *shell text* is one a shell names itself – a tab's
+title, a button – and that never crosses. The shell texts are the
+messages of `<tag>.shell.ftl`:
+
+```text
+# en.core.ftl
+saved = Saved { NUMBER($count) }
+lost = Lost
+
+# en.shell.ftl
+tab-home = Home
+photo-of = Photo { $position } of { $total }
+```
+
+Every app has `en.shell.ftl`; `en.core.ftl` is there where the core
+tells something. A language is one of the app's with either of its two
+files, each checked against the English file of the same kind: a text is
+translated in the file its English text is in, and an id is in one of a
+language's two files only. A plain `<tag>.ftl` is refused. A comment
+says nothing of a text's kind.
+
+Both kinds are checked alike and are in every platform's files; only a
+phrase is in `Phrase`, its tables and the schema's union. An app has at
+most 255 core texts, because a FlatBuffers union's type tag is one byte;
+its shell texts are not limited.
 
 `amboss_i18n_catalog` reads the files and writes what is built from
 them, `amboss_i18n` is what the Rust it writes is made of:
@@ -1828,7 +1855,7 @@ fn main() -> std::process::ExitCode {
     amboss_i18n_catalog::build_phrases("locales")
 }
 
-// its lib.rs: `Phrase` (a variant per text, its arguments typed),
+// its lib.rs: `Phrase` (a variant per phrase, its arguments typed),
 // `Language` (a language with a file), `text` and `for_each_phrase!`
 amboss_i18n::include_phrases!();
 
@@ -1838,7 +1865,8 @@ let shown = text(language, &Phrase::TasksCount { count: 3 });
 ```
 
 A text a language lacks shows in English and is a build warning;
-`I18N_STRICT=1` (a store build) makes it an error. The domain has no
+`I18N_STRICT=1` (a store build) makes it an error, told by the file that
+lacks it (`de.shell.ftl lacks tab-home`). The domain has no
 language: what it tells is a typed value the app maps to a `Phrase`, and
 a bridge hands the shells the `Phrase` – its mirror of the enum built
 with `for_each_phrase!`, so the two cannot differ. A shell words it from
@@ -1853,11 +1881,10 @@ write_android(&catalog, "i18n/locales", &android_dir, &AndroidPackages {
     bindings: "app.example.core",
     resources: "app.example",
 })?;
-// l10n/app_<tag>.arb, phrase_text.dart (flutter_rust_bridge's `Phrase`)
-write_flutter(&catalog, "i18n/locales", &flutter_lib_dir, &FlutterImports {
-    bridge: "package:todo/src/rust/api.dart",
+// l10n/app_<tag>.arb, phrase_text.dart (the Dart typed layer's `CorePhrase`)
+write_flutter_typed(&catalog, "i18n/locales", &flutter_lib_dir, &TypedFlutterImports {
+    layer: "package:todo/src/amboss/app.dart",
     l10n: "package:todo/l10n/app_localizations.dart",
-    phrase: "Phrase",
 })?;
 ```
 
@@ -1866,6 +1893,20 @@ write_flutter(&catalog, "i18n/locales", &flutter_lib_dir, &FlutterImports {
 | Swift | a string catalog keyed by the English text as `String(localized:)` forms it | `Text("Cancel")`, `String(localized: "Delete task \(number)?")` | `phrase.text` |
 | Kotlin | `R.string.<id with _>`, `R.plurals.<id>`; the per-app language list | `stringResource(R.string.cancel)` | `phrase.text(context)` |
 | Flutter | an `.arb` file per language for `gen-l10n`: the key is the id in lowerCamelCase, a plural an ICU choice | `AppLocalizations.of(context)!.cancel` | `phrase.text(l)` |
+
+Flutter's `l10n.yaml` names the written folder as `arb-dir`, `app_en.arb`
+A shell text is named as any text in the UI is – the table's middle
+column. A Swift or Kotlin shell on its typed layer (`write_apple_typed`,
+`write_android_typed`) is also written `ShellPhrase`, where the catalog has
+shell texts: a type of them shaped and worded as the layer's
+`CorePhrase`, so a text that moves between the kinds changes the type's
+name where the shell names it and nothing else.
+
+| Shell on its typed layer | The file | A shell text | A phrase a view holds |
+|---|---|---|---|
+| Swift | `ShellPhrase.swift` beside `CorePhrase+Text.swift`: `enum ShellPhrase` | `ShellPhrase.photoOf(position: "2", total: "9").text` | `CorePhrase.saved(count: 3).text` |
+| Kotlin | `ShellPhrase.kt` beside `PhraseText.kt`, in the layer's package: `sealed interface ShellPhrase` | `ShellPhrase_PhotoOf("2", "9").text(context)`, `ShellPhrase_TabHome.text(context)` | `CorePhrase_Saved(3L).text(context)` |
+| Flutter, Rust | none | `AppLocalizations`; Rust words phrases only | `phrase.text(l)`, `phrase.text(language)` |
 
 Flutter's `l10n.yaml` names the written folder as `arb-dir`, `app_en.arb`
 as the template, and sets `use-escaping: true` (a literal brace is
@@ -1877,9 +1918,14 @@ and shows as the template's.
 **Refused:**
 
 ```text
-de.ftl, `task-on`: `$when` is not an argument of the English text
-en.ftl: `cancel` and `abort` have the same English text – one phrase per text
-en.ftl, `quoted`: an apostrophe before a literal brace needs a character before it (Flutter's gen-l10n cannot read it otherwise)
+locales/de.ftl: a translation file says whose texts it holds; rename it to `<tag>.shell.ftl` (the shell's texts) or `<tag>.core.ftl` (the core's)
+there is no English file of the shell's texts (`en.shell.ftl`): English is the source of every text, and every app has shell texts
+de.core.ftl, `task-on`: `$when` is not an argument of the English text
+de.shell.ftl: `saved` is not in en.shell.ftl
+`cancel` is in de.core.ftl and in de.shell.ftl – a text is the core's or a shell's
+`cancel` and `abort` have the same English text – one id per text, in en.core.ftl and en.shell.ftl together
+the catalog holds 256 texts as phrases; a phrase crosses to the shells as a FlatBuffers union of at most 255 – a text a shell names itself is no phrase in en.shell.ftl
+en.shell.ftl, `quoted`: an apostrophe before a literal brace needs a character before it (Flutter's gen-l10n cannot read it otherwise)
 ```
 
 **Detail:** [`i18n/catalog/src/parse.rs`](i18n/catalog/src/parse.rs) (the
@@ -1925,22 +1971,25 @@ write_kotlin(&core_dir, Some(part), &files)?;
 
 Wherever a view holds the type – a field, in an `Option`, a vector, a
 map, nested in a struct of the view's – the schema holds the union
-`TextPhrase`, and the struct's other fields cross as they are. Every
-typed layer reads the layer's `TextPhrase` (Kotlin `TextPhrase_Saved(count
-= 3L)`, Rust `TextPhrase::Saved { count: 3 }`), which the files the
+`CorePhrase`, and the struct's other fields cross as they are. The union
+has a member per phrase of the catalog and none of a shell text
+([Localization](#localization)): its type tag is one byte, so an app has
+at most 255 core texts. Every
+typed layer reads the layer's `CorePhrase` (Kotlin `CorePhrase_Saved(count
+= 3L)`, Rust `CorePhrase::Saved { count: 3 }`), which the files the
 catalog writes word (`phrase.text(…)`). The words are the app's: the core
 depends on no catalog, and `generate_core_api` adds the trait `Phrasing`
 and the capabilities' last argument, `phrasing`, which every pull writes
 its view with (`Runtime::pull_view`); an app that words nothing has
-neither. A flutter_rust_bridge or UniFFI shell, handed the core's own
-types, is handed the value itself.
+neither. A UniFFI shell, handed the core's own types, is handed the
+value itself.
 
 **Refused:**
 
 ```text
 the parameters of `DeskModel::tell`: `notice` holds `Notice`, marked `#[amboss::worded]` – a worded type crosses in a view only, as its phrase; a shell never sends one
 the result of `DeskModel::latest`: `value` holds `Notice`, marked `#[amboss::worded]` – a worded type crosses in a view only, as its phrase; only a pulled view is written with the app's phrasing
-`Notice` is marked `#[amboss::worded]`: it crosses as its phrase, the union `TextPhrase` of the phrases' part – merge it in (`amboss_i18n_catalog`'s `Catalog::schema_part`)
+`Notice` is marked `#[amboss::worded]`: it crosses as its phrase, the union `CorePhrase` of the phrases' part – merge it in (`amboss_i18n_catalog`'s `Catalog::schema_part`)
 ```
 
 The last is the codegen step's, for a shell's files written without the
@@ -1953,7 +2002,7 @@ shell pulls it.
 (the mapping and the refusals), the writer in
 [`generate_flat.rs`](generator/generate_core_api_macro/src/generating/generate_flat.rs),
 the flat fixture's `ShelfNotice` and its catalog
-([`generator/flat_fixture/locales`](generator/flat_fixture/locales/en.ftl))
+([`generator/flat_fixture/locales`](generator/flat_fixture/locales/en.core.ftl))
 read by flatc, the Rust layer and the Kotlin layer in
 `generator/flat_tests/`.
 
@@ -2005,8 +2054,7 @@ generated `ProcessingError::RefusedArgument { field, reason, refusal }`);
 itself, so the bridge words it as a change's error. An error the app does
 not word crosses as `RefusedArgument`'s `ErrorMessage`: the field, the
 error's text, as before. Only the text crosses (`reason`): the shells'
-`ProcessingError` holds no `refusal`, and a flutter_rust_bridge mirror
-hands back a refusal holding the text. An open message's refused value is
+`ProcessingError` holds no `refusal`. An open message's refused value is
 the open's failure (`OpenFailed::shell_mistake`) with the same error, its
 answer the error and its text – no phrase.
 
@@ -2050,11 +2098,10 @@ read as their phrases by the Rust layer and the Dart layer
 | `amboss_platform_events` (`capabilities/platform_events/`) | `Registry<T>`: what a platform observed, handed to the app's sink the moment it lands, or kept and replayed at install |
 | `amboss_ffi_apple`, `amboss_ffi_apple_build`, `amboss_ffi_android` (`capabilities/ffi/`) | the FFI bases: the Rust side of a Swift call and the Swift every module shares; the Swift build for the capabilities' build scripts; the process's JVM, the JNI helpers and Kotlin's `AmbossJni` / `AmbossFailure` |
 | `amboss_i18n` (`i18n/`) | localization at run time: `Language` (the languages an app has a file for; `negotiate` from a platform's preferred ones, `from_tag`), `text` (a phrase worded in Rust, the number's plural form by CLDR), `Phrases` (what the generated `Phrase` implements), `include_phrases!`: [Localization](#localization) |
-| `amboss_i18n_catalog` (`i18n/catalog/`) | localization at build time: `Catalog` (the Fluent files read and checked against English), `build_phrases` (an app's `build.rs`), `read_locales`, `write_apple`, `write_android`, `write_flutter` (an app's `xtask`) and the emitters they call |
-| `amboss_generator` | the macros: `#[generate_core_api]`, `#[derive(Model)]`, `#[validated]`, `#[view]`, `#[capability]`, `#[effect(inline | read | write | action)]`, `#[internal]`, `#[platform_event]`, `#[ordered]`, `#[job_check]`, `#[job_run]`, `#[two_phase]` with `commit!`, with feature `frb` `#[generate_frb_api]`, and with feature `uniffi` `#[generate_uniffi_api]` |
+| `amboss_i18n_catalog` (`i18n/catalog/`) | localization at build time: `Catalog` (the Fluent files read and checked against English, each text a phrase or a shell text), `build_phrases` (an app's `build.rs`), `read_locales`, `write_apple`, `write_android`, `write_flutter_typed` (an app's `xtask`) and the emitters they call |
+| `amboss_generator` | the macros: `#[generate_core_api]`, `#[derive(Model)]`, `#[validated]`, `#[view]`, `#[capability]`, `#[effect(inline | read | write | action)]`, `#[internal]`, `#[platform_event]`, `#[ordered]`, `#[job_check]`, `#[job_run]`, `#[two_phase]` with `commit!`, and with feature `uniffi` `#[generate_uniffi_api]` |
 | `generate_core_api_macro` | the CQRS API, state, effects and view generation |
 | `generate_sql_schema_macro` | SQL schema and row code from the model types |
-| `generate_frb_api_macro` | flutter_rust_bridge mirrors and bridge methods |
 | `generate_uniffi_api_macro` | the UniFFI bridge: the shell's `Event`, the exported view and query functions, `ViewSeed`, `ViewKind`, `dirty_views` |
 | `parse_rust_file_macro` | reading and parsing the source files the macros are pointed at |
 
@@ -2066,7 +2113,7 @@ in [`generator/readme.md`](generator/readme.md).
 ```toml
 [dependencies]
 amboss = { package = "amboss_generator", git = "https://github.com/dr-mukherjees-smithery/amboss", rev = "…" }
-# a flutter_rust_bridge shell adds: features = ["frb"]; a UniFFI shell: features = ["uniffi"]
+# a UniFFI shell adds: features = ["uniffi"]
 amboss_core = { git = "https://github.com/dr-mukherjees-smithery/amboss", rev = "…" }
 # the capabilities the app uses — in its domain crate the contracts only:
 amboss_capabilities = { git = "https://github.com/dr-mukherjees-smithery/amboss", rev = "…", features = ["persistence", "device_info"] }
@@ -2251,17 +2298,27 @@ background wake's receiver) – Gradle merges into the app's: the app
 declares none of it again.
 
 ```kotlin
-// MainActivity.onCreate, before the app's own native initialisation
-AmbossJni.init(this)
+// Whatever makes the process first – MainActivity.onCreate, or a broadcast
+// receiver's onReceive in a process with no screen –, once, before the
+// app's own native initialisation
+AmbossJni.init(context)  // an activity, or the application's context
 System.loadLibrary("<the app's Rust library>")
 AmbossJni.nativeInit()   // Amboss keeps the JVM; the app's crates use amboss_ffi_android::jni
 ```
 
 `AmbossJni.nativeInit` is implemented by `amboss_capabilities` (with
 `impl`): it stores the JVM and looks up the classes of every capability
-that is on. `AmbossJni.init` also follows the app's activities, so a
-prompt (the secret store's presence check) shows on the screen the user
-sees, after a rotation too.
+that is on. `AmbossJni.init` takes any of the app's contexts and keeps the
+application's, so a process a wake made – no activity in it – opens the
+app's runtime and runs its capabilities. It also follows the app's
+activities (`AmbossJni.attach` as one is created or resumed,
+`AmbossJni.detach` as it is destroyed), so a prompt (the secret store's
+presence check, the media library's permission dialog, a purchase) shows
+on the screen the user sees, after a rotation too. While no activity is
+attached, what needs a screen is refused or answered as not possible –
+it waits for no screen; an activity the user opens later attaches by
+itself, and the next prompt shows on it. An app calls `attach` itself only
+for an activity that existed before `init` ran with another context.
 
 **Stored data** carries the app id (`[workspace.metadata.amboss]`), one
 pattern for all: `<app id>.<capability>[.<item>]`, built in Rust
@@ -2385,10 +2442,8 @@ by the revision an app depends on.
 
 ```sh
 cargo test --workspace                     # no shell macro of the generator
-cargo test --workspace --features frb      # with `#[generate_frb_api]` (flutter_rust_bridge)
 cargo test --workspace --features uniffi   # with `#[generate_uniffi_api]` (UniFFI)
 cargo clippy --workspace --all-targets -- -D warnings
-cargo clippy --workspace --all-targets --features frb -- -D warnings
 cargo clippy --workspace --all-targets --features uniffi -- -D warnings
 cargo fmt --all --check
 capabilities/check-features.sh          # each capability alone, with and without impl
@@ -2430,17 +2485,6 @@ The expected-output tests rewrite their snapshot under
 `generator/tests/expected_*` when the generated code changes: the first
 run fails and shows the difference, the second passes. Read the diff
 before committing it.
-
-The FRB snapshots prove only that the output is what it was. The words
-inside `#[frb(…)]` are read by `flutter_rust_bridge_codegen` alone – the
-attribute macro hands them on unread, so a wrong word compiles here and
-panics in the app's code generation. One test holds them against the
-words that generator knows
-(`every_frb_attribute_word_is_one_flutter_rust_bridge_knows`; the list is
-`mod frb_keyword` of the pinned version's `attribute.rs` – update it with
-the pin). The generator itself is not run here: it needs its binary, which
-this repository's shell does not build, and a Flutter project to write
-into; an app's own `just gen` is that check.
 
 ## Status
 

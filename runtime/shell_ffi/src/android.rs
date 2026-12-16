@@ -30,8 +30,8 @@ use jni::sys::{jbyteArray, jint, jlong, jobject, jstring};
 
 use crate::{
     Bytes, BytesRuntime, Pulled, Refusal, RuntimeListener, Shell, Tell, ViewDigest,
-    amboss_shell_bytes_free, ask_query, call_function, emit_event, hand, lifecycle, open_runtime,
-    pull_view, save_after, set_aside_at, status, untold,
+    amboss_shell_bytes_free, ask_query, call_function, delete_at_next_open, emit_event, hand,
+    lifecycle, open_runtime, pull_view, save_after, set_aside_at, status, untold,
 };
 
 /// The exception every entry throws, `(status, bytes, message)`.
@@ -531,6 +531,32 @@ pub extern "system" fn Java_ch_smithery_amboss_shell_NativeShell_setAside<'local
             throw(&mut env, refusal);
             std::ptr::null_mut()
         }
+    }
+}
+
+/// `NativeShell.deleteAtNextOpen(dbPath: String)`: asks for the app's state
+/// at `dbPath` to be deleted at the next open – a marker beside the
+/// database – on the caller's thread, no handle: the runtime that is open
+/// goes on as it is. Throws why the call was not made (`NOT_MADE`, its
+/// bytes UTF-8 text): a path that is no UTF-8 or blank, a marker not
+/// written. Exported from this crate itself: it needs no app.
+#[unsafe(no_mangle)]
+#[allow(
+    non_snake_case,
+    reason = "JNI names an entry after its Kotlin class and method"
+)]
+pub extern "system" fn Java_ch_smithery_amboss_shell_NativeShell_deleteAtNextOpen<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    db_path: JString<'local>,
+) {
+    let asked = env
+        .get_string(&db_path)
+        .map(String::from)
+        .map_err(|error| Refusal::not_made(format!("the database's path: {error}")))
+        .and_then(|path| delete_at_next_open(path.as_bytes()));
+    if let Err(refusal) = asked {
+        throw(&mut env, refusal);
     }
 }
 

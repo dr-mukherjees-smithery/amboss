@@ -6,7 +6,8 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-# The translations are Fluent files (`locales/<tag>.ftl`); this reads
+# The translations are Fluent files (`locales/<tag>.core.ftl`,
+# `locales/<tag>.shell.ftl`); this reads
 # their syntax tree. No Fluent runtime: the catalog is turned into Rust
 # tables and each platform's own format at build time.
 fluent-syntax = "^0.12.0"

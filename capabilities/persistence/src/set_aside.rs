@@ -1,13 +1,17 @@
 //! Setting the app's state aside: the database and the files beside it
 //! renamed to a name of their own, so the next open starts empty and the
 //! old state stays whole – what an app offers when its state does not
-//! load. Nothing is deleted, nothing overwritten.
+//! load. Nothing is deleted, nothing overwritten. A deletion asked for the
+//! next open ([`crate::delete_at_next_open`]) is part of the state: its
+//! marker is set aside with it, so the open after it starts empty instead
+//! of trying the deletion again.
 
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::deletion::DELETE_SUFFIX;
 use crate::folder::FILES_SUFFIX;
 use crate::reserve::{RESERVE_SUFFIX, beside};
 
@@ -18,7 +22,7 @@ use crate::reserve::{RESERVE_SUFFIX, beside};
 /// index (`-shm`), the reserve of space (`-reserve`) and the folder of
 /// the values kept in files (`-files`). Renamed with the same suffix, so
 /// the set-aside database opens with its own.
-const BESIDE: [&str; 5] = ["-journal", "-wal", "-shm", RESERVE_SUFFIX, FILES_SUFFIX];
+pub(crate) const BESIDE: [&str; 5] = ["-journal", "-wal", "-shm", RESERVE_SUFFIX, FILES_SUFFIX];
 
 /// One setting aside at a time in the process: the name it picks is free
 /// until it renamed the files.
@@ -100,8 +104,8 @@ impl std::error::Error for NotSetAside {
 }
 
 /// Sets the state at `database` aside: renames it and the files beside it
-/// (`-journal`, `-wal`, `-shm`, `-reserve`, the folder `-files`, those that
-/// are there) to
+/// (`-journal`, `-wal`, `-shm`, `-reserve`, the folder `-files`, the marker
+/// of a deletion asked `-delete`, those that are there) to
 /// `<name>.set-aside-<UTC time>` beside it – `at_ms` the time, in
 /// milliseconds since 1970-01-01 UTC, written `YYYYMMDDThhmmssZ` –, a
 /// name of which no file lies there yet: `.2`, `.3` … follow the time
@@ -146,11 +150,12 @@ pub fn set_aside_state(database: &Path, at_ms: i64) -> Result<SetAside, NotSetAs
     Ok(SetAside { path: target })
 }
 
-/// The files of a state at `database`: those beside it, then the database
-/// itself.
+/// The files of a state at `database`: those beside it – the marker of a
+/// deletion asked among them –, then the database itself.
 fn files_of(database: &Path) -> impl Iterator<Item = PathBuf> + '_ {
     BESIDE
         .iter()
+        .chain(std::iter::once(&DELETE_SUFFIX))
         .map(|suffix| beside(database, suffix))
         .chain(std::iter::once(database.to_path_buf()))
 }
@@ -425,6 +430,28 @@ mod tests {
         );
         assert_eq!(present(&database), before);
         assert_eq!(counts_at(&database), [1, 2]);
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    // Scenario: the user deleted all data, and the next open's deletion was
+    // refused – the app does not start. "Start fresh" sets the state aside:
+    // the marker goes with it, so the open after it finds no deletion asked
+    // and starts empty; the set-aside state keeps the ask.
+    #[test]
+    fn a_deletion_asked_is_set_aside_with_the_state() {
+        let (folder, database) = temp_database();
+        a_state_at(&database, [1, 2]);
+        crate::delete_at_next_open(&database).expect("the marker");
+
+        let set_aside = set_aside_state(&database, AT_MS).expect("set aside");
+
+        assert!(!lies_there(&beside(&database, DELETE_SUFFIX)));
+        assert!(lies_there(&beside(&set_aside.path, DELETE_SUFFIX)));
+        assert_eq!(
+            crate::delete_if_asked(&database, &[]).expect("nothing asked"),
+            crate::Deletion::NotAsked
+        );
+        assert_eq!(counts_at(&set_aside.path), [1, 2]);
         let _ = std::fs::remove_dir_all(folder);
     }
 

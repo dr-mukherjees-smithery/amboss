@@ -106,7 +106,7 @@ const BUNDLED_CONTRACTS: &[(&str, &str)] = &[
 /// An entry is a file of the app (`capabilities/…/x_effects.rs`) or,
 /// without a `/`, the module path of an Amboss contract
 /// (`amboss_capabilities::persistence`) — for `generate_core_api`'s `effects:`
-/// and `referenced_types:`, and `generate_frb_api`'s `types:` – or one trait
+/// and `referenced_types:` – or one trait
 /// of a contract (`amboss_capabilities::media_library::MediaLibraryEffects`):
 /// the contract with its other traits left out, so an app implements only
 /// the capability it uses. All come back in the order given.

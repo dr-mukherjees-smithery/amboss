@@ -1,10 +1,10 @@
 //! A phrase as FlatBuffers, so it crosses to a shell as bytes: the union
-//! `TextPhrase` of the app's schema, a table per phrase holding its values
+//! `CorePhrase` of the app's schema, a table per phrase holding its values
 //! (`amboss_i18n_catalog` writes the schema's part, the Rust writer of the
 //! generated `Phrase` and the shells' readers from the same catalog).
 //!
 //! A phrase on its own is rooted in the table `PhraseMessage { phrase:
-//! TextPhrase }` ([`to_flat`]); inside a table of the shell's, a field
+//! CorePhrase }` ([`to_flat`]); inside a table of the shell's, a field
 //! holds it as any union ([`Phrases::write_flat`]).
 
 use flatbuffers::{FlatBufferBuilder, TableFinishedWIPOffset, UnionWIPOffset, WIPOffset};

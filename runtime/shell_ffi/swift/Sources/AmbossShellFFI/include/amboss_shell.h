@@ -29,10 +29,10 @@
 //   the order they are called –, then, once the shell has emitted what it
 //   had queued, amboss_shell_save. A shell that queues nothing calls both
 //   at once.
-// - Two calls answer as they return, on the calling thread, with no
+// - Three calls answer as they return, on the calling thread, with no
 //   handle: amboss_shell_call, a shell function's – a pure function of the
-//   core, which may be called once per frame –, and amboss_shell_set_aside,
-//   which needs no app open.
+//   core, which may be called once per frame –, amboss_shell_set_aside and
+//   amboss_shell_delete_at_next_open, which need no app open.
 // - `context` is the shell's own, handed back to its callbacks unread;
 //   callbacks take it on any thread, and a listener's concurrently.
 
@@ -224,6 +224,16 @@ int32_t amboss_shell_call(uint16_t kind, const uint8_t *args, size_t args_len, u
 // or why the call was not made (NOT_MADE).
 int32_t amboss_shell_set_aside(const uint8_t *db_path, size_t db_path_len, int64_t at_ms,
                                AmbossHandedBytes *out);
+
+// Asks for the app's state at `db_path` (UTF-8, the open message's path) to
+// be deleted at the next open: a marker `<db_path>-delete` is written
+// beside the database, and the app's open deletes the database, the files
+// beside it and the marker before its store opens. The runtime that is
+// open goes on as it is; no handle. ANSWERED with no bytes, or why the
+// call was not made (NOT_MADE, the reason UTF-8 in `out` – may be NULL –,
+// handed with a token).
+int32_t amboss_shell_delete_at_next_open(const uint8_t *db_path, size_t db_path_len,
+                                         AmbossHandedBytes *out);
 
 #ifdef __cplusplus
 }

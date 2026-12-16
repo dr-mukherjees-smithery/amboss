@@ -19,9 +19,10 @@ import kotlinx.coroutines.withContext
  * blocks the main thread: the ones that do work run on [io], an emitted
  * event's answer comes from the runtime's thread. Bytes the runtime
  * hands are read where it wrote them, through a read-only direct buffer,
- * given back once the buffer is unreachable ([HandedBytes]). Two calls
- * answer as they return, without a runtime: a shell function's ([call]) and
- * setting the state aside ([setAside]).
+ * given back once the buffer is unreachable ([HandedBytes]). Three calls
+ * answer as they return, without a runtime: a shell function's ([call]),
+ * setting the state aside ([setAside]) and asking for its deletion at the
+ * next open ([deleteAtNextOpen]).
  *
  * [close] gives the runtime back once no call holds it.
  */
@@ -101,6 +102,19 @@ class AmbossShellRuntime private constructor(
             } catch (failure: NativeShellFailure) {
                 throw NotSetAside(NotSetAside.Kind.of(failure.status), failure.bytes.decodeToString())
             }
+
+        /**
+         * Asks for the app's state at [dbPath] – the open message's path – to
+         * be deleted at the next open: a marker beside the database, which the
+         * app's open hands the store's deletion before its store opens. The
+         * runtime that is open goes on as it is – an app's "Delete all data"
+         * where it cannot be closed in the process. On the calling thread, no
+         * runtime. Throws [ShellFailure.NotMade] with the reason – a blank
+         * path, a marker not written. The app's Rust library is loaded
+         * already.
+         */
+        @JvmStatic
+        fun deleteAtNextOpen(dbPath: String) = native { NativeShell.deleteAtNextOpen(dbPath) }
 
         private inline fun <T> native(call: () -> T): T =
             try {

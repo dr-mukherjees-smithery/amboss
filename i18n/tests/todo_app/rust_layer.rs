@@ -21,16 +21,16 @@ fn present<T>(value: Option<T>, at: &str) -> Result<T, amboss_flat::FlatError> {
     value.ok_or_else(|| amboss_flat::FlatError::missing(at))
 }
 
-/// The generated `TextPhrase`.
+/// The generated `CorePhrase`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum TextPhrase {
+pub enum CorePhrase {
     Cancel,
     DeleteTaskQuestion { number: i64 },
     TitleAndDay { title: String, day: i64 },
     TasksCount { count: i64 },
 }
 
-impl TextPhrase {
+impl CorePhrase {
     fn read_flat(__union: amboss_flat::FlatUnion<'_>) -> Result<Self, amboss_flat::FlatError> {
         match __union.tag {
             1 => Ok(Self::Cancel),
@@ -38,13 +38,13 @@ impl TextPhrase {
                 number: __union.table.scalar::<i64>(4, 0)?,
             }),
             3 => Ok(Self::TitleAndDay {
-                title: present(__union.table.string(4)?, "TextPhrase::TitleAndDay.title")?.to_string(),
+                title: present(__union.table.string(4)?, "CorePhrase::TitleAndDay.title")?.to_string(),
                 day: __union.table.scalar::<i64>(6, 0)?,
             }),
             4 => Ok(Self::TasksCount {
                 count: __union.table.scalar::<i64>(4, 0)?,
             }),
-            __tag => Err(amboss_flat::FlatError::unknown_variant("TextPhrase", u16::from(__tag))),
+            __tag => Err(amboss_flat::FlatError::unknown_variant("CorePhrase", u16::from(__tag))),
         }
     }
 }
@@ -52,7 +52,7 @@ impl TextPhrase {
 /// The generated `PhraseMessage`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PhraseMessage {
-    pub phrase: TextPhrase,
+    pub phrase: CorePhrase,
 }
 
 impl PhraseMessage {
@@ -64,7 +64,7 @@ impl PhraseMessage {
 
     fn read_flat(__table: amboss_flat::FlatTable<'_>) -> Result<Self, amboss_flat::FlatError> {
         Ok(Self {
-            phrase: TextPhrase::read_flat(present(__table.union(4, 6)?, "PhraseMessage.phrase")?)?,
+            phrase: CorePhrase::read_flat(present(__table.union(4, 6)?, "PhraseMessage.phrase")?)?,
         })
     }
 }

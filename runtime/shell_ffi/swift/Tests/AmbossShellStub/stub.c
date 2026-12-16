@@ -110,6 +110,22 @@ int32_t amboss_shell_set_aside(const uint8_t *db_path, size_t db_path_len, int64
   return AMBOSS_SHELL_ANSWERED;
 }
 
+int32_t amboss_shell_delete_at_next_open(const uint8_t *db_path, size_t db_path_len,
+                                         AmbossHandedBytes *out) {
+  static const char no_path[] = "no database's path";
+  static const char locked[] = "locked: the marker was not written";
+  if (db_path_len == 0) {
+    place((const uint8_t *)no_path, sizeof(no_path) - 1, NULL, 0, out);
+    return AMBOSS_SHELL_NOT_MADE;
+  }
+  if (db_path_len == 6 && memcmp(db_path, "locked", 6) == 0) {
+    place((const uint8_t *)locked, sizeof(locked) - 1, NULL, 0, out);
+    return AMBOSS_SHELL_NOT_MADE;
+  }
+  place(NULL, 0, NULL, 0, out);
+  return AMBOSS_SHELL_ANSWERED;
+}
+
 // A handle no call but amboss_shell_free takes: the stub's one runtime.
 static uint8_t stub_runtime = 0;
 

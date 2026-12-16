@@ -171,7 +171,7 @@ pub struct MediaChanges {
 /// what a database holds – an id stored before the check still loads – and
 /// what is deserialised, a peer's message among it: one bad id must not
 /// cost the rest. The field is `pub` for the bridges, whose mirror is built
-/// from it; a flutter_rust_bridge shell's id is not checked.
+/// from it.
 #[validated(by = try_new)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Hash)]
 pub struct PlatformId {

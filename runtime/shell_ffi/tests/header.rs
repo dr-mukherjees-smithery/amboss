@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use amboss_shell_ffi::c_abi::{
     AmbossShell, Done, HandedBytes, Opened, PulledAnswer, Release, Stale, Unhandled,
-    amboss_shell_set_aside,
+    amboss_shell_delete_at_next_open, amboss_shell_set_aside,
 };
 use amboss_shell_ffi::{
     BytesRuntime, EmitRefusal, Pulled, RuntimeListener, ShellBytes, ShellOpening, ViewDigest,
@@ -134,6 +134,8 @@ fn the_header_declares_every_export_with_its_parameters() {
         amboss_shell_call;
     let _: unsafe extern "C" fn(*const u8, usize, i64, *mut HandedBytes) -> i32 =
         amboss_shell_set_aside;
+    let _: unsafe extern "C" fn(*const u8, usize, *mut HandedBytes) -> i32 =
+        amboss_shell_delete_at_next_open;
 
     let exported: BTreeMap<String, usize> = [
         ("amboss_shell_bytes_free", 1),
@@ -150,6 +152,7 @@ fn the_header_declares_every_export_with_its_parameters() {
         ("amboss_shell_query", 5),
         ("amboss_shell_call", 6),
         ("amboss_shell_set_aside", 4),
+        ("amboss_shell_delete_at_next_open", 3),
     ]
     .into_iter()
     .map(|(name, parameters)| (name.to_string(), parameters))

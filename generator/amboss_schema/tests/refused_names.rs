@@ -1214,17 +1214,17 @@ fn phrases_part(value: &str) -> Schema {
             CrossingType {
                 name: PHRASE_UNION.to_string(),
                 origin: Origin::Generated {
-                    ident: parse_quote!(TextPhrase),
+                    ident: parse_quote!(CorePhrase),
                 },
                 shape: Shape::Union(vec![UnionMember {
                     variant: parse_quote!(Shelved),
-                    table: "TextPhrase_Shelved".to_string(),
+                    table: "CorePhrase_Shelved".to_string(),
                 }]),
             },
             CrossingType {
-                name: "TextPhrase_Shelved".to_string(),
+                name: "CorePhrase_Shelved".to_string(),
                 origin: Origin::Variant {
-                    owner: parse_quote!(TextPhrase),
+                    owner: parse_quote!(CorePhrase),
                     variant: parse_quote!(Shelved),
                 },
                 shape: Shape::Table(vec![Field {
@@ -1256,12 +1256,12 @@ fn a_part_merged_in_is_checked_too() {
         [told(
             "reader",
             "is taken by the generated Dart code",
-            "field `reader` of `TextPhrase::Shelved`",
+            "field `reader` of `CorePhrase::Shelved`",
             &["flatc's Dart reader has a `reader` of its own"],
         )]
     );
     let merged = app()
         .merged(phrases_part("title"))
         .expect("the parts agree");
-    assert!(emit_fbs(&merged.types).contains("table TextPhrase_Shelved"));
+    assert!(emit_fbs(&merged.types).contains("table CorePhrase_Shelved"));
 }

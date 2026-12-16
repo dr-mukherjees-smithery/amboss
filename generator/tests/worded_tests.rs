@@ -76,7 +76,7 @@ fn a_pull_writes_each_worded_value_as_its_phrase() {
         .collect();
     assert_eq!(read, vec![(2, 3), (1, 0)]);
     assert!(
-        FLAT_SCHEMA.contains("table NoticeEntry {\n  value: TextPhrase;\n}"),
+        FLAT_SCHEMA.contains("table NoticeEntry {\n  value: CorePhrase;\n}"),
         "{FLAT_SCHEMA}"
     );
 }

@@ -536,7 +536,7 @@ fn query_in(folder: &Path, file: &str) -> ShelfModelQuery {
 // inline: a vector of them, an optional one, a validated one, options of
 // one in a vector –; the Kotlin layer, compiled by kotlinc against
 // flatbuffers-java and run, reads each as the core held it – an absent
-// scalar its zero, a worded value the layer's `TextPhrase` –, and the
+// scalar its zero, a worded value the layer's `CorePhrase` –, and the
 // calls the Swift layer sent, its tables without fields of a vtable of 2
 // bytes (`tests/swift/`), and sends back: the book it read, the shelf's
 // maps and

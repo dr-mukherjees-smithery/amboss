@@ -12,7 +12,7 @@
 )]
 mod layer {
     include!(concat!(env!("OUT_DIR"), "/fixture_layer.rs"));
-    include!(concat!(env!("OUT_DIR"), "/text_phrase.rs"));
+    include!(concat!(env!("OUT_DIR"), "/core_phrase.rs"));
 }
 
 mod phrasing;
@@ -40,12 +40,12 @@ use amboss_flat_fixture::views::{
 };
 
 use layer::{
-    Author, Book, BookId, Cover, Dot, ErrorMessage, Event, EventMessage, Kind, NoticesView,
-    OpenAnswer, OpenFailure, OpenMessage, OpenOutcome, OpenView, OpenViews, OpenedView,
-    PhraseMessage, Pin, ProcessingError, QueryMessage, ShelfConstants, ShelfModelProcessingError,
-    ShelfModelQueryOutcome_Count, ShelfModelQueryOutcome_Find, ShelfView, Sides, Spot, TextPhrase,
-    Title, Told, Tool, View_FirstBook, View_FirstStroke, View_Titles, ViewArgs_BooksOf, ViewKind,
-    shelf_model_event, shelf_model_queries, shell_open, view_args,
+    Author, Book, BookId, CorePhrase, Cover, Dot, ErrorMessage, Event, EventMessage, Kind,
+    NoticesView, OpenAnswer, OpenFailure, OpenMessage, OpenOutcome, OpenView, OpenViews,
+    OpenedView, PhraseMessage, Pin, ProcessingError, QueryMessage, ShelfConstants,
+    ShelfModelProcessingError, ShelfModelQueryOutcome_Count, ShelfModelQueryOutcome_Find,
+    ShelfView, Sides, Spot, Title, Told, Tool, View_FirstBook, View_FirstStroke, View_Titles,
+    ViewArgs_BooksOf, ViewKind, shelf_model_event, shelf_model_queries, shell_open, view_args,
 };
 
 /// The dots of `emma`'s stroke, as the layer holds them.
@@ -574,7 +574,7 @@ fn the_layer_reads_a_vector_of_structs_the_core_wrote() {
 
 // Scenario: a view holding worded values – in a vector, in an option and
 // nested in a struct –, written by the core with the phrasing its bridge
-// hands, read by the layer: each value is the layer's `TextPhrase` of the
+// hands, read by the layer: each value is the layer's `CorePhrase` of the
 // phrase, the view's other fields as the core held them; the layer's
 // phrase words as the app's catalog words it.
 #[test]
@@ -593,15 +593,15 @@ fn the_layer_reads_a_worded_value_as_its_phrase() {
         count: 2,
     })
     .to_flat(&FixturePhrasing);
-    let phrase = TextPhrase::Shelved {
+    let phrase = CorePhrase::Shelved {
         title: "Emma".to_string(),
         count: 3,
     };
     assert_eq!(
         NoticesView::from_bytes(&bytes),
         Ok(NoticesView {
-            told: vec![phrase.clone(), TextPhrase::ShelfEmptied],
-            latest: Some(TextPhrase::ShelfEmptied),
+            told: vec![phrase.clone(), CorePhrase::ShelfEmptied],
+            latest: Some(CorePhrase::ShelfEmptied),
             first: Some(Told {
                 notice: phrase.clone(),
                 position: 1,
@@ -634,9 +634,9 @@ fn a_refused_argument_crosses_as_its_phrase_with_its_values() {
     assert_eq!(phrase, phrasing::Phrase::WrongRow { row: 9 });
 
     let read = PhraseMessage::from_bytes(&amboss_i18n::to_flat(&phrase)).map(|read| read.phrase);
-    assert_eq!(read, Ok(TextPhrase::WrongRow { row: 9 }));
+    assert_eq!(read, Ok(CorePhrase::WrongRow { row: 9 }));
     assert_eq!(
-        TextPhrase::WrongRow { row: 9 }.text(phrasing::phrases::Language::from_tag("en")),
+        CorePhrase::WrongRow { row: 9 }.text(phrasing::phrases::Language::from_tag("en")),
         "A shelf has the rows 0 to 7, not 9"
     );
     let blank = shelf_model_event::retitle(

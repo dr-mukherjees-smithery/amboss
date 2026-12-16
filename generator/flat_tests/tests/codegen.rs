@@ -30,7 +30,7 @@ fn fresh_folder(name: &str) -> PathBuf {
 }
 
 /// The phrases' part of the fixture's catalog (`flat_fixture/locales`):
-/// the union `TextPhrase` its worded type crosses as.
+/// the union `CorePhrase` its worded type crosses as.
 fn phrases_part() -> Schema {
     let catalog = amboss_i18n_catalog::read_locales(&fixture_crate().join("locales"))
         .unwrap_or_else(|error| panic!("the fixture's catalog: {error}"));
@@ -287,7 +287,7 @@ fn a_crate_without_a_model_is_refused() {
 }
 
 // Scenario: the fixture words a type (`#[amboss::worded]`), which crosses as
-// the union `TextPhrase` of the phrases' part: without that part no shell's
+// the union `CorePhrase` of the phrases' part: without that part no shell's
 // files are written – the refusal names the type and the part.
 #[test]
 fn a_worded_type_without_the_phrases_part_is_refused() {

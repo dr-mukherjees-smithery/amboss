@@ -21,21 +21,21 @@ fn present<T>(value: Option<T>, at: &str) -> Result<T, amboss_flat::FlatError> {
     value.ok_or_else(|| amboss_flat::FlatError::missing(at))
 }
 
-/// The generated `TextPhrase`.
+/// The generated `CorePhrase`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum TextPhrase {
+pub enum CorePhrase {
     Lost,
     Saved { count: i64 },
 }
 
-impl TextPhrase {
+impl CorePhrase {
     fn read_flat(__union: amboss_flat::FlatUnion<'_>) -> Result<Self, amboss_flat::FlatError> {
         match __union.tag {
             1 => Ok(Self::Lost),
             2 => Ok(Self::Saved {
                 count: __union.table.scalar::<i64>(4, 0)?,
             }),
-            __tag => Err(amboss_flat::FlatError::unknown_variant("TextPhrase", u16::from(__tag))),
+            __tag => Err(amboss_flat::FlatError::unknown_variant("CorePhrase", u16::from(__tag))),
         }
     }
 }
@@ -43,8 +43,8 @@ impl TextPhrase {
 /// `crate::fixture::Desk`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Desk {
-    pub told: Vec<TextPhrase>,
-    pub latest: Option<TextPhrase>,
+    pub told: Vec<CorePhrase>,
+    pub latest: Option<CorePhrase>,
     pub pinned: Pinned,
     pub count: u32,
 }
@@ -58,8 +58,8 @@ impl Desk {
 
     fn read_flat(__table: amboss_flat::FlatTable<'_>) -> Result<Self, amboss_flat::FlatError> {
         Ok(Self {
-            told: present(__table.vector(4)?, "Desk.told")?.tables()?.into_iter().map(|__x0| TextPhrase::read_flat(present(__x0.union(4, 6)?, "Desk.told[]")?)).collect::<Result<Vec<_>, amboss_flat::FlatError>>()?,
-            latest: __table.union(6, 8)?.map(TextPhrase::read_flat).transpose()?,
+            told: present(__table.vector(4)?, "Desk.told")?.tables()?.into_iter().map(|__x0| CorePhrase::read_flat(present(__x0.union(4, 6)?, "Desk.told[]")?)).collect::<Result<Vec<_>, amboss_flat::FlatError>>()?,
+            latest: __table.union(6, 8)?.map(CorePhrase::read_flat).transpose()?,
             pinned: Pinned::read_flat(present(__table.table(10)?, "Desk.pinned")?)?,
             count: __table.scalar::<u32>(12, 0)?,
         })
@@ -69,7 +69,7 @@ impl Desk {
 /// `crate::fixture::Pinned`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Pinned {
-    pub notice: TextPhrase,
+    pub notice: CorePhrase,
     pub at: u32,
 }
 
@@ -82,7 +82,7 @@ impl Pinned {
 
     fn read_flat(__table: amboss_flat::FlatTable<'_>) -> Result<Self, amboss_flat::FlatError> {
         Ok(Self {
-            notice: TextPhrase::read_flat(present(__table.union(4, 6)?, "Pinned.notice")?)?,
+            notice: CorePhrase::read_flat(present(__table.union(4, 6)?, "Pinned.notice")?)?,
             at: __table.scalar::<u32>(8, 0)?,
         })
     }

@@ -10,7 +10,7 @@ running example and what the generator refuses, is in
 
 ## Using it from another repository
 ```toml
-amboss = { package = "amboss_generator", git = "…", rev = "…" }   # features = ["frb"] for a flutter_rust_bridge shell, ["uniffi"] for a UniFFI one
+amboss = { package = "amboss_generator", git = "…", rev = "…" }   # features = ["uniffi"] for a UniFFI shell
 ```
 The dependency is named `amboss`: the derives and marks read `#[derive(amboss::Model)]`, `#[amboss::view]`,
 `#[amboss::internal]`. (Amboss's own fixtures, in this crate, name it `amboss_generator`; README.md quotes them.)
@@ -47,7 +47,7 @@ of its own. An app that uses one of them names it by its path
 do not, so `AppCapabilitiesImpl::new` takes no implementation of them (`tests/one_trait_tests.rs`). A name that is
 no trait of the contract is refused, naming its traits.
 
-File paths in the macro arguments (`effects:`, the shell macros' lists, `scan:`): `src/…` and `tests/…` are the
+File paths in the macro arguments (`effects:`, the shell macro's lists, `scan:`): `src/…` and `tests/…` are the
 invoking crate's own; a path starting with `..` is relative to the invoking crate's directory; anything else starts
 at the workspace root (the first ancestor with a `Cargo.lock`).
 
@@ -434,7 +434,7 @@ impl WatchModel {
   as an `amboss_core::Watcher { name: "WatchModel::note_total", event }`. The runtime notes them after every step
   and fires them where the jobs run; what it does – the coalescing, the floor, the bound that cuts a cycle, a reload
   – is in [`README.md` → *Watching*](../README.md#watching).
-- The mark makes the command internal: neither `generate_frb_api` nor `generate_uniffi_api` offers it, and
+- The mark makes the command internal: `generate_uniffi_api` does not offer it, and
   `#[internal]` beside it is refused (delete the word); so are `#[ordered]`, `#[job_run]`, `#[job_check]` and
   `#[platform_event]`. A watcher is a command (`Result<EventOutcome, _>`), takes no event argument – the runtime
   has none to hand it – and no `run: &JobRun`, and borrows something `&`. `#[watch]` takes nothing.
@@ -473,7 +473,7 @@ pub fn folder_changed(
   burst queued while the worker was busy is one command. `T` is the capability's platform event type or a type of the
   app's with `From` of it. A mark naming several capabilities (`#[platform_event(wire, nearby)]`, `T: From` of each)
   takes all their platform events as one `Vec`, in the order they came – for a model whose rule spans them.
-- It is internal: only the core fires it; the shell macros leave it out. It cannot be `#[ordered]` and takes no
+- It is internal: only the core fires it; the shell macro leaves it out. It cannot be `#[ordered]` and takes no
   `run: &JobRun`. A capability's platform events go to one command; two marked commands cannot share a name.
 - Generated: `pub enum PlatformEvent` – one platform event, a variant per marked command (`PlatformEvent::FolderChanged(
   DocumentFolderEvent)`) – and `impl amboss_core::CorePlatformEvents for AppCore`: the installs, and a batch as
@@ -656,8 +656,8 @@ now and then; hashing the model instead would cost more than the recompute saves
 - a value borrowed from the model cannot cross the marker (it would outlive the read lock): compute an owned value or
   clone it;
 - only the command's own model is written: another model may be read (`&OtherModel`), `&mut OtherModel` is refused;
-- the command is written as any command: `&mut self`, returning `Result<EventOutcome, ItsError>`; the shell macros
-  (`generate_uniffi_api`, `generate_frb_api`) see it so. `#[internal]` and `#[ordered]` combine with it.
+- the command is written as any command: `&mut self`, returning `Result<EventOutcome, ItsError>`; the shell macro
+  (`generate_uniffi_api`) sees it so. `#[internal]` and `#[ordered]` combine with it.
 
 **Calling one directly** (a domain unit test): the rewritten command returns its writing phase, so run both –
 `model.import_items(list, bytes)?.commit(&mut model)`; a test of the gap between the phases computes, changes the
@@ -701,12 +701,6 @@ Generated:
   watched whole, the whole model of a field watched). A view of `TodoModel.items` is not stale when a step changed
   only `TodoModel.filter`. Both are exported from `runtime_api`. The dependency of a view is what its function
   borrows — nothing to maintain by hand.
-
-In `#[generate_frb_api]`'s `types:`, an Amboss contract is named the same way, by its module path without quotes
-(`types: [..., amboss_capabilities::download_staging]`), so its types are mirrored for Dart.
-
-With `#[generate_frb_api]`, list the views' files under `views:` (their `#[view]` functions are the views) to get one async bridge method per view
-(`views__dashboard`, in Dart `viewsDashboard`), and under `types:` so the view structs are mirrored.
 
 ## Shell functions (`#[amboss::shell_fn]`)
 A shell function is a pure function of the core a shell calls synchronously on its own thread – a gesture's geometry,
@@ -772,49 +766,6 @@ The transport's side – the bridge's open, the first views, the ordering of the
 [`runtime/shell_ffi`](../runtime/shell_ffi/README.md#the-opens-answer). The fixture is
 `flat_fixture/shelf_geometry/src/constants.rs`; tests `flat_tests/tests/rust_layer.rs`, `tests/kotlin_layer.rs`,
 `amboss_schema/tests/schema_tests.rs` (`the_open_answer_holds_the_constants_and_the_outcome`).
-
-## flutter_rust_bridge shell macro (`#[generate_frb_api]`)
-Behind the cargo feature `frb` — a shell without flutter_rust_bridge leaves it off:
-`amboss = { package = "amboss_generator", git = "…", rev = "…", features = ["frb"] }`.
-
-`#[generate_frb_api]` emits the flutter_rust_bridge side of the generated API: mirrors of your domain and query types
-and of `ProcessingError`, the commands Dart may emit an event for, and an async bridge method per query and view. You can pass your
-models in three ways:
-- File path only (base path derived): `types: ["app_core/src/domain/todo_model.rs"]`
-- File path with an explicit module path to mirror/re-export: `types: ["app_core/src/domain/todo_model.rs": app_wiring::api::shell_api::domain]`
-- Module path only (file path derived as `<root>/src/.../<file>.rs`): `types: [app_core::domain::todo_model]`
-
-Optional: `cqrs_module: app_wiring::api::shell_api::cqrs` forces CQRS enums to be imported/mirrored from that module
-instead of their source file’s module path; `processing_error:` names the `ProcessingError` to mirror when it is not
-`runtime_api::ProcessingError` beside that module's `shell_api`; `views:` lists the view files (*Views*).
-
-The commands Dart emits events for are the bridge's own, as `generate_uniffi_api`'s `Event`: per model an enum under
-the core's name with the commands a shell may emit only (no `#[internal]` command), `From` into the core's, and `Events` over them
-(`From` into the runtime's `Events`). A command with a `Result` among its arguments (a capability's answer) must carry
-the mark, the macro refuses it otherwise, as `generate_uniffi_api` does. They are no mirror – FRB checks a mirror against the real enum exhaustively, and
-the core's holds the internal commands too –, so Dart sees the same types as before.
-
-It stands on the runtime struct of the bridge crate:
-
-```rust
-#[generate_frb_api(
-    cqrs_module: app_wiring::api::shell_api::cqrs,
-    types: [
-        "app_core/src/domain/todo_model.rs" : app_wiring::api::shell_api::domain::todo_model,
-        "app_core/src/domain/todo_lists_model.rs" : app_wiring::api::shell_api::domain::todo_lists_model,
-        "app_core/src/domain/todo_item.rs" : app_wiring::api::shell_api::domain::todo_item,
-        amboss_capabilities::clock,
-        amboss_capabilities::download_staging,
-    ],
-)]
-pub struct FlutterRuntime {
-    // ...
-}
-```
-
-The macro still emits a `QueryBridge` trait plus a `QueryMeta` struct, and every generated query wrapper calls
-`QueryBridge::process_query` (which in turn invokes `on_query`) before running your CQRS helper. Implement that trait
-on your runtime to log/measure every query just where you want it.
 
 ## UniFFI shell macro (`#[generate_uniffi_api]`)
 

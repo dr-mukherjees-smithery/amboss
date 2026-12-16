@@ -628,7 +628,7 @@ impl<'a> Flat<'a> {
         Ok(quote! {
             /// How the app words what it marks `#[amboss::worded]`: each
             /// such value a view holds is handed to the shells as its
-            /// phrase, the union `TextPhrase` of the app's phrases' part –
+            /// phrase, the union `CorePhrase` of the app's phrases' part –
             /// a method per worded type. The app's bridge implements it
             /// with the app's function to its phrase (`phrase_of`) and
             /// hands it with the capabilities (`AppCapabilitiesImpl::new`'s

@@ -1,6 +1,8 @@
-//! The catalog for a Flutter shell: an `.arb` file per language, which
-//! Flutter's `gen-l10n` turns into `AppLocalizations`, and the Dart that
-//! words a `Phrase` with it.
+//! The catalog for a Flutter shell: an `.arb` file per language of every
+//! text, which Flutter's `gen-l10n` turns into `AppLocalizations`, and the
+//! Dart that words the typed layer's `CorePhrase` with it. A shell text is
+//! a member of `AppLocalizations` as a phrase is, and no member of
+//! `CorePhrase`.
 //!
 //! A message's key is its id in lowerCamelCase – a getter of
 //! `AppLocalizations`, or a method taking the arguments in the English
@@ -12,31 +14,16 @@ use std::fmt::Write;
 use amboss_schema::dart::dart_member;
 
 use crate::apple::{camel, json};
-use crate::catalog::{ArgumentKind, Catalog, ENGLISH, Message, Part, Wording};
+use crate::catalog::{ArgumentKind, Catalog, ENGLISH, Message, Part, Reach, Wording};
 use crate::rust_tables::variant;
 use crate::schema::PHRASE_UNION;
-
-/// What the generated Dart names: the two libraries it imports and the
-/// bridge's phrase type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct FlutterImports<'a> {
-    /// The bridge's library, where flutter_rust_bridge's phrase type is.
-    pub bridge: &'a str,
-    /// The library `gen-l10n` writes `AppLocalizations` into.
-    pub l10n: &'a str,
-    /// The bridge's mirror of the app's `Phrase` as Dart names it:
-    /// `Phrase`, unless the bridge has another type of that name –
-    /// flutter_rust_bridge knows a type by its bare name, so the mirror
-    /// then has one of its own.
-    pub phrase: &'a str,
-}
 
 /// What the typed `phrase_text.dart` imports: the app's Dart typed layer
 /// (`amboss_schema`'s, which holds the phrases' part of the schema) and
 /// `AppLocalizations`' library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TypedFlutterImports<'a> {
-    /// The typed layer's library, where the sealed `TextPhrase` is.
+    /// The typed layer's library, where the sealed `CorePhrase` is.
     pub layer: &'a str,
     /// The library `gen-l10n` writes `AppLocalizations` into.
     pub l10n: &'a str,
@@ -46,10 +33,11 @@ pub struct TypedFlutterImports<'a> {
 /// part of the quoting where no other character stands before it.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error(
-    "{language}.ftl, `{id}`: an apostrophe before a literal brace needs a character before it (Flutter's gen-l10n cannot read it otherwise)"
+    "{language}.{reach}.ftl, `{id}`: an apostrophe before a literal brace needs a character before it (Flutter's gen-l10n cannot read it otherwise)"
 )]
 pub struct ArbError {
     pub language: String,
+    pub reach: Reach,
     pub id: String,
 }
 
@@ -86,7 +74,8 @@ impl Catalog {
             .collect()
     }
 
-    /// `app_<language>.arb`: the messages the language has. English, the
+    /// `app_<language>.arb`: the messages the language has, phrases and
+    /// shell texts alike. English, the
     /// template, holds every message and says each one's arguments;
     /// `gen-l10n` shows the template's text where a language lacks one.
     ///
@@ -106,6 +95,7 @@ impl Catalog {
             };
             let text = icu_message(message, wording).ok_or_else(|| ArbError {
                 language: language.to_string(),
+                reach: message.reach(),
                 id: message.id().to_string(),
             })?;
             entries.push(format!("  {}: {}", json(&key(message)), json(&text)));
@@ -134,52 +124,12 @@ impl Catalog {
         Ok(format!("{{\n{}\n}}\n", entries.join(",\n")))
     }
 
-    /// `phrase_text.dart`: `text(l)` on the bridge's phrase type, each
-    /// variant worded by `AppLocalizations`. `source` is how the file's
-    /// header names the translation files.
-    pub fn flutter_phrase_dart(&self, source: &str, imports: &FlutterImports) -> String {
-        let FlutterImports {
-            bridge,
-            l10n,
-            phrase,
-        } = imports;
-        let mut out = format!(
-            "// Generated from {source}. Do not edit.\n\n\
-             import '{bridge}';\n\
-             import '{l10n}';\n\n\
-             extension PhraseText on {phrase} {{\n  \
-             /// The phrase in the language of [l].\n  \
-             String text(AppLocalizations l) => switch (this) {{\n"
-        );
-        for message in self.messages() {
-            let names: Vec<String> = message
-                .arguments()
-                .iter()
-                .map(|argument| camel(&argument.name))
-                .collect();
-            let fields: Vec<String> = names.iter().map(|name| format!(":final {name}")).collect();
-            let call = if names.is_empty() {
-                String::new()
-            } else {
-                format!("({})", names.join(", "))
-            };
-            let _ = writeln!(
-                out,
-                "    {phrase}_{}({}) => l.{}{call},",
-                variant(message),
-                fields.join(", "),
-                key(message)
-            );
-        }
-        out.push_str("  };\n}\n");
-        out
-    }
-
     /// `phrase_text.dart` over the Dart typed layer: `text(l)` on its
-    /// sealed `TextPhrase`, each member worded by `AppLocalizations`, its
+    /// sealed `CorePhrase`, each member worded by `AppLocalizations`, its
     /// values by the layer's names. The switch is exhaustive: a member
     /// without a wording does not compile, and a member this build's
-    /// readers do not know never reaches it – reading it throws.
+    /// readers do not know never reaches it – reading it throws. A shell
+    /// text is no member of the union and has no case here.
     pub fn flutter_typed_phrase_dart(&self, source: &str, imports: &TypedFlutterImports) -> String {
         let TypedFlutterImports { layer, l10n } = imports;
         let mut out = format!(
@@ -190,7 +140,7 @@ impl Catalog {
              /// The phrase in the language of [l].\n  \
              String text(AppLocalizations l) => switch (this) {{\n"
         );
-        for message in self.messages() {
+        for message in self.phrases() {
             let names: Vec<String> = message
                 .arguments()
                 .iter()
@@ -305,8 +255,72 @@ fn icu_literal(text: &str) -> Option<String> {
 mod tests {
     use pretty_assertions::assert_eq;
 
-    use crate::test_catalog::three_messages;
-    use crate::{ArbError, Catalog, FlutterImports, TypedFlutterImports};
+    use crate::test_catalog::{core_texts, shell_texts, three_messages, two_kinds};
+
+    // Scenario: two phrases beside three shell texts, German lacking a
+    // shell text. The template holds all five, a shell text a key with
+    // its placeholders as a phrase is; German's file holds what it has of
+    // both kinds.
+    #[test]
+    fn the_arbs_hold_both_kinds() {
+        let catalog = two_kinds();
+        assert_eq!(
+            catalog.flutter_arb("en").unwrap(),
+            r#"{
+  "@@locale": "en",
+  "saved": "Saved",
+  "lost": "Lost {count}",
+  "@lost": { "placeholders": { "count": { "type": "int" } } },
+  "tabHome": "Home",
+  "photoOf": "Photo {position} of {total}",
+  "@photoOf": { "placeholders": { "position": { "type": "String" }, "total": { "type": "String" } } },
+  "photosCount": "{count, plural, one{{count} photo} other{{count} photos}}",
+  "@photosCount": { "placeholders": { "count": { "type": "int" } } }
+}
+"#
+        );
+        assert_eq!(
+            catalog.flutter_arb("de").unwrap(),
+            r#"{
+  "@@locale": "de",
+  "saved": "Gesichert",
+  "lost": "{count} verloren",
+  "photoOf": "Foto {position} von {total}",
+  "photosCount": "{count, plural, one{{count} Foto} other{{count} Fotos}}"
+}
+"#
+        );
+    }
+
+    // Scenario: the catalog's `text` on the layer's `CorePhrase`: the two
+    // phrases' cases, none of a shell text – the type has none.
+    #[test]
+    fn the_phrases_dart_leaves_the_shell_texts_out() {
+        let catalog = two_kinds();
+        assert_eq!(
+            catalog.flutter_typed_phrase_dart(
+                "i18n/locales",
+                &TypedFlutterImports {
+                    layer: "package:todo/src/amboss/app.dart",
+                    l10n: "package:todo/l10n/app_localizations.dart",
+                }
+            ),
+            r#"// Generated from i18n/locales. Do not edit.
+
+import 'package:todo/src/amboss/app.dart';
+import 'package:todo/l10n/app_localizations.dart';
+
+extension PhraseText on CorePhrase {
+  /// The phrase in the language of [l].
+  String text(AppLocalizations l) => switch (this) {
+    CorePhrase_Saved() => l.saved,
+    CorePhrase_Lost(:final count) => l.lost(count),
+  };
+}
+"#
+        );
+    }
+    use crate::{ArbError, Catalog, Reach, TypedFlutterImports};
 
     // Scenario: the template of the three messages – a plain text is its
     // key and text, a text with arguments names them in braces and says
@@ -350,7 +364,9 @@ mod tests {
     fn a_plural_has_its_languages_categories() {
         let english = "tasks-count = { $count ->\n    [one] { $count } task\n   *[other] { $count } tasks\n}\n";
         let russian = "tasks-count = { $count ->\n    [one] { $count } задача\n    [few] { $count } задачи\n    [many] { $count } задач\n   *[other] { $count } задачи\n}\n";
-        let catalog = Catalog::parse(&[("en", english), ("ru", russian)]).unwrap();
+        let catalog =
+            Catalog::parse(&[("en", Reach::Shell, english), ("ru", Reach::Shell, russian)])
+                .unwrap();
         assert_eq!(
             catalog.flutter_arb("ru").unwrap(),
             r#"{
@@ -370,7 +386,7 @@ mod tests {
         let english = "apostrophe = It's done\n\
             braces = Use {\"{\"}curly{\"}\"} or {\"{\"}{\"}\"}, won't you\n\
             both = It's a'{\"{\"}'{\"}\"}' for { $task_name }\n";
-        let catalog = Catalog::parse(&[("en", english)]).unwrap();
+        let catalog = shell_texts(english);
         assert_eq!(
             catalog.flutter_arb("en").unwrap(),
             r#"{
@@ -389,11 +405,12 @@ mod tests {
     // with the text's language and id.
     #[test]
     fn an_apostrophe_leading_to_a_brace_alone_is_refused() {
-        let catalog = Catalog::parse(&[("en", "quoted = '{\"{\"}x{\"}\"}'\n")]).unwrap();
+        let catalog = shell_texts("quoted = '{\"{\"}x{\"}\"}'\n");
         assert_eq!(
             catalog.flutter_arb("en"),
             Err(ArbError {
                 language: "en".into(),
+                reach: Reach::Shell,
                 id: "quoted".into()
             })
         );
@@ -425,11 +442,11 @@ mod tests {
     #[test]
     fn a_bare_language_has_a_fallback_file() {
         let catalog = Catalog::parse(&[
-            ("en", "cancel = Cancel\n"),
-            ("de", "cancel = Abbrechen\n"),
-            ("de-CH", "cancel = Abbrechen\n"),
-            ("pt-BR", "cancel = Cancelar (BR)\n"),
-            ("pt-PT", "cancel = Cancelar (PT)\n"),
+            ("en", Reach::Shell, "cancel = Cancel\n"),
+            ("de", Reach::Shell, "cancel = Abbrechen\n"),
+            ("de-CH", Reach::Shell, "cancel = Abbrechen\n"),
+            ("pt-BR", Reach::Shell, "cancel = Cancelar (BR)\n"),
+            ("pt-PT", Reach::Shell, "cancel = Cancelar (PT)\n"),
         ])
         .unwrap();
         let arbs = catalog.flutter_arbs().unwrap();
@@ -451,48 +468,15 @@ mod tests {
         );
     }
 
-    // Scenario: `Phrase.text` matches each variant's class – a phrase
-    // without values calls its getter, one with values its method, the
-    // fields in the English order.
-    #[test]
-    fn the_dart_words_each_variant_by_its_key() {
-        assert_eq!(
-            three_messages().flutter_phrase_dart(
-                "i18n/locales",
-                &FlutterImports {
-                    bridge: "package:todo/src/rust/api.dart",
-                    l10n: "package:todo/l10n/app_localizations.dart",
-                    phrase: "Phrase"
-                }
-            ),
-            r#"// Generated from i18n/locales. Do not edit.
-
-import 'package:todo/src/rust/api.dart';
-import 'package:todo/l10n/app_localizations.dart';
-
-extension PhraseText on Phrase {
-  /// The phrase in the language of [l].
-  String text(AppLocalizations l) => switch (this) {
-    Phrase_Cancel() => l.cancel,
-    Phrase_TaskOn(:final title, :final day) => l.taskOn(title, day),
-    Phrase_TasksCount(:final count) => l.tasksCount(count),
-  };
-}
-"#
-        );
-    }
-
     // Scenario: the shell reads the app's schema through its typed layer:
-    // `text` matches the sealed `TextPhrase`'s classes, binds each value by
+    // `text` matches the sealed `CorePhrase`'s classes, binds each value by
     // the layer's field (a keyword escaped as flatc escapes it), and gives
     // `null` for a phrase the build does not know.
     #[test]
     fn the_typed_dart_words_each_member_of_the_layers_union() {
-        let catalog = Catalog::parse(&[(
-            "en",
+        let catalog = core_texts(
             "cancel = Cancel\ntask-on = Task “{ $title }”, day { $day }\nset-to = Set to { $get }\n",
-        )])
-        .unwrap();
+        );
         assert_eq!(
             catalog.flutter_typed_phrase_dart(
                 "i18n/locales",
@@ -506,43 +490,12 @@ extension PhraseText on Phrase {
 import 'package:todo/src/amboss/app.dart';
 import 'package:todo/l10n/app_localizations.dart';
 
-extension PhraseText on TextPhrase {
+extension PhraseText on CorePhrase {
   /// The phrase in the language of [l].
   String text(AppLocalizations l) => switch (this) {
-    TextPhrase_Cancel() => l.cancel,
-    TextPhrase_TaskOn(:final title, :final day) => l.taskOn(title, day),
-    TextPhrase_SetTo(:final $get) => l.setTo($get),
-  };
-}
-"#
-        );
-    }
-
-    // Scenario: the bridge has a type `Phrase` of its own already (a
-    // task's catch phrase), so its mirror of the texts is `TextPhrase`.
-    // The Dart extends and matches that type's classes; the keys stay.
-    #[test]
-    fn the_dart_words_the_bridges_phrase_type_by_its_name() {
-        assert_eq!(
-            three_messages().flutter_phrase_dart(
-                "i18n/locales",
-                &FlutterImports {
-                    bridge: "package:todo/src/rust/texts.dart",
-                    l10n: "package:todo/l10n/app_localizations.dart",
-                    phrase: "TextPhrase"
-                }
-            ),
-            r#"// Generated from i18n/locales. Do not edit.
-
-import 'package:todo/src/rust/texts.dart';
-import 'package:todo/l10n/app_localizations.dart';
-
-extension PhraseText on TextPhrase {
-  /// The phrase in the language of [l].
-  String text(AppLocalizations l) => switch (this) {
-    TextPhrase_Cancel() => l.cancel,
-    TextPhrase_TaskOn(:final title, :final day) => l.taskOn(title, day),
-    TextPhrase_TasksCount(:final count) => l.tasksCount(count),
+    CorePhrase_Cancel() => l.cancel,
+    CorePhrase_TaskOn(:final title, :final day) => l.taskOn(title, day),
+    CorePhrase_SetTo(:final $get) => l.setTo($get),
   };
 }
 "#

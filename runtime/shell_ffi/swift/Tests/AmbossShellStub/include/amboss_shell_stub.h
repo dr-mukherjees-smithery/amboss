@@ -25,6 +25,10 @@
 //   "locked"   NOT_RENAMED, "locked was not renamed";
 //   none       is not made, "no database's path";
 //   else       answers `<path>.set-aside-<at_ms>`, the time's milliseconds.
+// amboss_shell_delete_at_next_open by the path:
+//   "locked"   is not made, "locked: the marker was not written";
+//   none       is not made, "no database's path";
+//   else       answers with no bytes.
 // Each answer is handed with a token, counted here.
 #ifndef AMBOSS_SHELL_STUB_H
 #define AMBOSS_SHELL_STUB_H

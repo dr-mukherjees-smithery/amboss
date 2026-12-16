@@ -336,22 +336,45 @@ private fun <K, V> _mapOf(entries: kotlin.collections.List<kotlin.Pair<K, V>>): 
     return map
 }
 
-/** The generated `TextPhrase`. */
-sealed interface TextPhrase
+/** The generated `CorePhrase`. */
+sealed interface CorePhrase
 
-private fun _readTextPhrase(union: _Union?): TextPhrase? {
+private fun _readCorePhrase(union: _Union?): CorePhrase? {
     if (union == null) return null
     return when (union.tag) {
-        1 -> _readTextPhrase_Lost(union.table)
-        2 -> _readTextPhrase_Saved(union.table)
-        else -> throw _unknownMember("TextPhrase", union.tag)
+        1 -> _readCorePhrase_Lost(union.table)
+        2 -> _readCorePhrase_Saved(union.table)
+        else -> throw _unknownMember("CorePhrase", union.tag)
     }
 }
 
+/** `CorePhrase::Lost`. */
+data object CorePhrase_Lost : CorePhrase {
+    /** The `CorePhrase_Lost` a buffer is rooted in. */
+    fun fromBytes(bytes: kotlin.ByteArray): CorePhrase_Lost = _fromBytes(bytes, ::_readCorePhrase_Lost)
+}
+
+private fun _readCorePhrase_Lost(table: _Table): CorePhrase_Lost = CorePhrase_Lost
+
+/** `CorePhrase::Saved`. */
+data class CorePhrase_Saved(
+    val count: kotlin.Long,
+) : CorePhrase {
+    companion object {
+        /** The `CorePhrase_Saved` a buffer is rooted in. */
+        fun fromBytes(bytes: kotlin.ByteArray): CorePhrase_Saved = _fromBytes(bytes, ::_readCorePhrase_Saved)
+    }
+}
+
+private fun _readCorePhrase_Saved(table: _Table): CorePhrase_Saved =
+    CorePhrase_Saved(
+        count = table.i64(4),
+    )
+
 /** `crate::fixture::Desk`. */
 data class Desk(
-    val told: kotlin.collections.List<TextPhrase>,
-    val latest: TextPhrase? = null,
+    val told: kotlin.collections.List<CorePhrase>,
+    val latest: CorePhrase? = null,
     val pinned: Pinned,
     val count: kotlin.UInt,
 ) {
@@ -363,15 +386,15 @@ data class Desk(
 
 private fun _readDesk(table: _Table): Desk =
     Desk(
-        told = _present(table.vector(4), "Desk.told").let { _v0 -> _v0.tables { _e1 -> _present(_readTextPhrase(_e1.union(4, 6)), "Desk.told[]") } },
-        latest = _readTextPhrase(table.union(6, 8)),
+        told = _present(table.vector(4), "Desk.told").let { _v0 -> _v0.tables { _e1 -> _present(_readCorePhrase(_e1.union(4, 6)), "Desk.told[]") } },
+        latest = _readCorePhrase(table.union(6, 8)),
         pinned = _readPinned(_present(table.table(10), "Desk.pinned")),
         count = table.u32(12),
     )
 
 /** `crate::fixture::Pinned`. */
 data class Pinned(
-    val notice: TextPhrase,
+    val notice: CorePhrase,
     val at: kotlin.UInt,
 ) {
     companion object {
@@ -382,29 +405,6 @@ data class Pinned(
 
 private fun _readPinned(table: _Table): Pinned =
     Pinned(
-        notice = _present(_readTextPhrase(table.union(4, 6)), "Pinned.notice"),
+        notice = _present(_readCorePhrase(table.union(4, 6)), "Pinned.notice"),
         at = table.u32(8),
-    )
-
-/** `TextPhrase::Lost`. */
-data object TextPhrase_Lost : TextPhrase {
-    /** The `TextPhrase_Lost` a buffer is rooted in. */
-    fun fromBytes(bytes: kotlin.ByteArray): TextPhrase_Lost = _fromBytes(bytes, ::_readTextPhrase_Lost)
-}
-
-private fun _readTextPhrase_Lost(table: _Table): TextPhrase_Lost = TextPhrase_Lost
-
-/** `TextPhrase::Saved`. */
-data class TextPhrase_Saved(
-    val count: kotlin.Long,
-) : TextPhrase {
-    companion object {
-        /** The `TextPhrase_Saved` a buffer is rooted in. */
-        fun fromBytes(bytes: kotlin.ByteArray): TextPhrase_Saved = _fromBytes(bytes, ::_readTextPhrase_Saved)
-    }
-}
-
-private fun _readTextPhrase_Saved(table: _Table): TextPhrase_Saved =
-    TextPhrase_Saved(
-        count = table.i64(4),
     )

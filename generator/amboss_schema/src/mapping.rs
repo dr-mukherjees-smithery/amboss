@@ -335,7 +335,7 @@ pub const UNIT: &str = "Unit";
 /// The union a phrase is in the schema: what a worded type
 /// (`#[amboss::worded]`) crosses as. The app's phrases' part defines it
 /// (`amboss_i18n_catalog`'s `Catalog::schema_part`), a table per phrase.
-pub const PHRASE_UNION: &str = "TextPhrase";
+pub const PHRASE_UNION: &str = "CorePhrase";
 
 /// The scalar a Rust primitive's name is, with its width.
 pub(crate) fn scalar_of(name: &str) -> Option<(Scalar, Width)> {

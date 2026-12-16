@@ -46,9 +46,9 @@ void readsWhatTheCoreWrote() {
   final told = notices.told;
   expect(told.length == 2, 'notices.bin: what was told');
   final shelved = told[0];
-  expect(shelved is TextPhrase_Shelved && shelved.title == 'Emma' && shelved.count == 3,
+  expect(shelved is CorePhrase_Shelved && shelved.title == 'Emma' && shelved.count == 3,
       'notices.bin: the first notice its phrase');
-  expect(told[1] is TextPhrase_ShelfEmptied, 'notices.bin: the second notice its phrase');
+  expect(told[1] is CorePhrase_ShelfEmptied, 'notices.bin: the second notice its phrase');
   expect(shelved.text(Wording()) == 'Symbol("shelved")[Emma, 3]',
       'notices.bin: the phrase worded by its key and values');
   print('read: the shelf, the notices as their phrases, worded');
@@ -79,7 +79,7 @@ void sendsItsCalls() {
 /// crosses: a `PhraseMessage`, the most characters its value.
 void readsTheRefusal() {
   final phrase = PhraseMessage(read('title_refused.bin')).phrase;
-  expect(phrase is TextPhrase_TitleTooLong && phrase.most == 60,
+  expect(phrase is CorePhrase_TitleTooLong && phrase.most == 60,
       'title_refused.bin: the refusal its phrase, with its value');
   expect(phrase.text(Wording()) == 'Symbol("titleTooLong")[60]',
       'title_refused.bin: the phrase worded by its key and value');

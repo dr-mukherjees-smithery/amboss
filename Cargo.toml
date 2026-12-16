@@ -35,7 +35,6 @@ members = [
     "generator/flat_fixture",
     "generator/flat_tests",
     "generator/generate_core_api_macro",
-    "generator/generate_frb_api_macro",
     "generator/generate_sql_schema_macro",
     "generator/generate_uniffi_api_macro",
     "generator/parse_rust_file_macro",

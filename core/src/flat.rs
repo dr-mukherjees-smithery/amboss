@@ -214,7 +214,7 @@ pub trait WriteFlat<K> {
 /// A crossing type a view holds that is worded (`#[amboss::worded]`) or
 /// holds a worded value, written with the app's phrasing `P` (the
 /// generated `Phrasing`, which the bridge hands with the capabilities): a
-/// worded value as its phrase – the union `TextPhrase` of the app's
+/// worded value as its phrase – the union `CorePhrase` of the app's
 /// schema –, every other field as [`WriteFlat`] writes it. Only a view's
 /// writer has the phrasing, so no other root holds such a type – the
 /// schema refuses one elsewhere. `K` is the generated `api` module's key.

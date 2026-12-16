@@ -5,7 +5,7 @@
 - The constraints every app built on Amboss follows, for LLM coding
   agents. Loaded in every session of every app. Mandatory.
 - `app_core/`, `app_wiring/`, the bridge (`<app>_shell_bridge`, or
-  `<app>_bridge` of a bridge macro), `shells/shell_*` and
+  `<app>_bridge` of the bridge macro), `shells/shell_*` and
   `tests/shell_integration_tests/` are the APP's paths. `README.md`,
   `generator/readme.md`, `runtime/`, `core/`, `capabilities/` are
   Amboss's, beside this file.
@@ -74,8 +74,8 @@
 | `app_core/` | models, commands, queries, views (`src/views/`), the one `#[generate_core_api]` call; pure sub-crates beside `src/` | IO, async, platform code |
 | `app_wiring/` | the app's thin layer over `amboss_runtime`: which command each fact fires and what the runtime does around it, which command recovers which reloaded model, the start of the jobs and of the platform events' worker | business rules, UI |
 | `app_wiring/migrations/` | the SQL migrations and the function that applies them (`RuntimeConfig::new(migrate)`) | a dependency on a workspace crate |
-| `app_wiring/i18n/` | the app's texts (`locales/*.ftl`, one file per language) and the mapping from a value the domain tells to its phrase | a text put together from parts, a translation in a shell |
-| `<app>_shell_bridge` | the shells' byte transport over the runtime (`amboss_shell_ffi`'s `BytesRuntime`, exported with `export_shell!`: one C ABI for Swift and Dart, JNI for Kotlin), the publisher that tells stale views, the capability wiring; a bridge bound to one UI technology instead takes `#[generate_frb_api]` or `#[generate_uniffi_api]` | domain logic |
+| `app_wiring/i18n/` | the app's texts (`locales/<tag>.core.ftl` and `locales/<tag>.shell.ftl`, two files per language) and the mapping from a value the domain tells to its phrase | a text put together from parts, a translation in a shell |
+| `<app>_shell_bridge` | the shells' byte transport over the runtime (`amboss_shell_ffi`'s `BytesRuntime`, exported with `export_shell!`: one C ABI for Swift and Dart, JNI for Kotlin), the publisher that tells stale views, the capability wiring; a bridge bound to one UI technology instead takes `#[generate_uniffi_api]` | domain logic |
 | `shells/shell_*` | a UI (or a CLI) over the bridge or the wiring | domain logic, domain state |
 | `tests/shell_integration_tests/` | the real core on the real runtime, the outside played by Amboss's mocks | a second implementation of a rule |
 
@@ -212,8 +212,7 @@
   through what `Model` hands out, behind the `api` module's key,
   which no other module makes. The model is `pub`. A type a model
   stores keeps private fields by being marked `#[amboss::validated]`; a type a
-  bridge macro mirrors (`#[generate_frb_api]`, `#[generate_uniffi_api]`)
-  keeps them `pub`.
+  bridge macro mirrors (`#[generate_uniffi_api]`) keeps them `pub`.
 - An `#[ephemeral]` field is never written: `Default::default()` at
   every load and at a reload after a panic. A model of `#[ephemeral]`
   fields only has no table – for state that churns and is lost at a
@@ -257,7 +256,7 @@
 | ordered shell commands, a heavy computation | R *Ordering*, *Two-phase commands* · G *Ordered*, *Two-phase commands* |
 | a view, stale notices, the shell's duties | P *Boundary patterns* · R *Views and stale notices* · G *Views* |
 | a new pure library; the runtime's configuration, the saving | P *Sub-crate rule*; P *Boundary patterns* · R *Facts*, *Saving the app state* |
-| the macros' arguments, the bridge generators | P *Generator patterns* · G *Annotating your API enum*, the two shell macro chapters |
+| the macros' arguments, the bridge generators | P *Generator patterns* · G *Annotating your API enum*, *UniFFI shell macro* |
 | a persisted field, a migration | P *SQL schema generation* · R *Persistence shapes* |
 | tests on the runtime, mocks, clocks | P *The integration-test harness* · R *The mocks*, *The clock* |
 | a text, a language, the phrase of a told value | P *Texts* · R *Localization* |

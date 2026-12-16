@@ -234,7 +234,7 @@ fn command_in(folder: &Path, file: &str) -> ShelfModelCommand {
 // A `label` of a set and a map, written in the order Swift's `Set` and
 // `Dictionary` hand them (no order of their own), reads as that set and
 // that map.
-// The layer compiles with the phrases' part merged in, its `TextPhrase`
+// The layer compiles with the phrases' part merged in, its `CorePhrase`
 // the type a worded value is read as.
 // The case of withheld values the core wrote is read whole – the Swift side
 // sends it back, and the core reads it as it was –; interpolated,

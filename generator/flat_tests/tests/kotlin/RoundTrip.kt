@@ -176,10 +176,10 @@ private fun readsWhatTheCoreWrote() {
     )
     expect(View_FirstBook.fromBytes(read("no_first_book.bin")).value == null, "no_first_book.bin")
     expect(View_FirstStroke.fromBytes(read("first_stroke.bin")).value == dots, "first_stroke.bin")
-    val shelved = TextPhrase_Shelved("Emma", 3L)
+    val shelved = CorePhrase_Shelved("Emma", 3L)
     expect(
         NoticesView.fromBytes(read("notices.bin")) ==
-            NoticesView(listOf(shelved, TextPhrase_ShelfEmptied), TextPhrase_ShelfEmptied, Told(shelved, 1u), 2u),
+            NoticesView(listOf(shelved, CorePhrase_ShelfEmptied), CorePhrase_ShelfEmptied, Told(shelved, 1u), 2u),
         "notices.bin: each notice its phrase",
     )
     write("off_the_shelf.bin", ShelfModelEvent.addBook(found.copy(pin = Pin(9u, 0.5))))

@@ -609,8 +609,8 @@ fn flatc_reads_a_view_in_its_wrapper() {
 /// A phrase as `flatc` reads it: its tag, and a shelved notice's title and
 /// count.
 fn flatc_phrase(
-    tag: fb::TextPhrase,
-    shelved: Option<fb::TextPhrase_Shelved<'_>>,
+    tag: fb::CorePhrase,
+    shelved: Option<fb::CorePhrase_Shelved<'_>>,
 ) -> (u8, Option<String>, i64) {
     (
         tag.0,
@@ -622,7 +622,7 @@ fn flatc_phrase(
 // Scenario: a view holding worded values – in a vector, in an option and
 // nested in a struct –, written with the phrasing the bridge hands, is read
 // by `flatc`'s readers of the schema with the phrases' part: each value the
-// phrase of the fixture's catalog, the union `TextPhrase`; the view's other
+// phrase of the fixture's catalog, the union `CorePhrase`; the view's other
 // fields as they were.
 #[test]
 fn flatc_reads_a_worded_value_as_its_phrase() {
@@ -644,22 +644,22 @@ fn flatc_reads_a_worded_value_as_its_phrase() {
     let told: Vec<_> = read
         .told()
         .iter()
-        .map(|entry| flatc_phrase(entry.value_type(), entry.value_as_text_phrase_shelved()))
+        .map(|entry| flatc_phrase(entry.value_type(), entry.value_as_core_phrase_shelved()))
         .collect();
     let first = read.first().expect("the first notice");
     let shelved = (
-        fb::TextPhrase::TextPhrase_Shelved.0,
+        fb::CorePhrase::CorePhrase_Shelved.0,
         Some("Emma".to_string()),
         3,
     );
-    let emptied = (fb::TextPhrase::TextPhrase_ShelfEmptied.0, None, 0);
+    let emptied = (fb::CorePhrase::CorePhrase_ShelfEmptied.0, None, 0);
     assert_eq!(told, vec![shelved.clone(), emptied.clone()]);
     assert_eq!(
-        flatc_phrase(read.latest_type(), read.latest_as_text_phrase_shelved()),
+        flatc_phrase(read.latest_type(), read.latest_as_core_phrase_shelved()),
         emptied
     );
     assert_eq!(
-        flatc_phrase(first.notice_type(), first.notice_as_text_phrase_shelved()),
+        flatc_phrase(first.notice_type(), first.notice_as_core_phrase_shelved()),
         shelved
     );
     assert_eq!((first.position(), read.count()), (1, 2));

@@ -55,7 +55,12 @@
 //!   (`amboss_shell_set_aside`, exported by this crate itself): after an
 //!   open that failed, the database and the files beside it are renamed
 //!   to a name of their own, so the next open starts empty and the old
-//!   state stays whole (`amboss_persistence::set_aside_state`).
+//!   state stays whole (`amboss_persistence::set_aside_state`). Nor does
+//!   asking for the state's deletion at the next open
+//!   (`amboss_shell_delete_at_next_open`): a marker beside the database,
+//!   which the app's open hands `amboss_persistence::delete_if_asked`
+//!   before its store opens – an app's "Delete all data" where the running
+//!   runtime cannot be closed in the process.
 
 pub mod c_abi;
 mod drive;
@@ -366,6 +371,22 @@ pub(crate) fn set_aside_at(db_path: &[u8], at_ms: i64) -> Result<String, Refusal
         .map_err(Refusal::NotMade)?
         .map_err(Refusal::NotSetAside)?;
     Ok(set_aside.path.to_string_lossy().into_owned())
+}
+
+/// Asks for the app's state at `db_path` – UTF-8, the open message's path –
+/// to be deleted at the next open (`amboss_persistence::delete_at_next_open`:
+/// a marker beside the database). No runtime: the open one goes on as it
+/// is. Not made for a path that is no UTF-8 or blank, a marker not written,
+/// or a panic.
+pub(crate) fn delete_at_next_open(db_path: &[u8]) -> Result<(), Refusal> {
+    let path = std::str::from_utf8(db_path)
+        .map_err(|error| Refusal::not_made(format!("the database's path is no UTF-8: {error}")))?;
+    if path.trim().is_empty() {
+        return Err(Refusal::not_made("no database's path"));
+    }
+    caught(|| amboss_persistence::delete_at_next_open(Path::new(path)))
+        .map_err(Refusal::NotMade)?
+        .map_err(|error| Refusal::not_made(format!("the deletion's marker beside {path}: {error}")))
 }
 
 /// Bytes the transport hands a shell: the runtime's buffer, or bytes of

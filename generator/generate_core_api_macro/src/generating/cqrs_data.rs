@@ -64,7 +64,7 @@ pub struct FieldBorrow {
 
 impl Arg {
     /// Whether the event or the query carries this argument – the one test
-    /// every generator (the core's, FRB's, UniFFI's) uses for what crosses.
+    /// every generator (the core's, UniFFI's) uses for what crosses.
     pub fn is_event_arg(&self) -> bool {
         matches!(self.source, ArgSource::Event)
     }

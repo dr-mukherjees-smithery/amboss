@@ -112,6 +112,29 @@ public final class AmbossShellRuntime: ShellTransport, @unchecked Sendable {
         return text
     }
 
+    /// Asks for the app's state at `dbPath` – the open message's path – to
+    /// be deleted at the next open: a marker beside the database, which the
+    /// app's open hands the store's deletion before its store opens. The
+    /// runtime that is open goes on as it is – an app's "Delete all data"
+    /// where it cannot be closed in the process. On the calling thread, no
+    /// runtime.
+    /// - Throws: `ShellFailure.notMade` with the reason – a blank path, a
+    ///   marker not written.
+    public static func deleteAtNextOpen(dbPath: String) throws(ShellFailure) {
+        var out = AmbossHandedBytes()
+        let path = Array(dbPath.utf8)
+        let status = path.withUnsafeBufferPointer { path in
+            amboss_shell_delete_at_next_open(path.baseAddress, path.count, &out)
+        }
+        defer { amboss_shell_bytes_free(out.token) }
+        guard status == AMBOSS_SHELL_ANSWERED else {
+            throw .notMade(
+                reason: String(
+                    decoding: UnsafeBufferPointer(start: out.ptr, count: out.ptr == nil ? 0 : out.len),
+                    as: UTF8.self))
+        }
+    }
+
     /// The runtime's notices from now on: a view kind per stale view of each
     /// step, and the failures no domain code handled. A second call ends the
     /// first one's streams; so does the runtime's end.

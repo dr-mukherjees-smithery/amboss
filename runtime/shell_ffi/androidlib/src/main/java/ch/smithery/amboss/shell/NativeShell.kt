@@ -68,6 +68,13 @@ internal object NativeShell {
      * text) or why the call was not made.
      */
     @JvmStatic external fun setAside(dbPath: String, atMs: Long): String
+
+    /**
+     * Asks for the app's state at [dbPath] to be deleted at the next open – a
+     * marker beside the database –, on the calling thread – no handle. Throws
+     * why the call was not made.
+     */
+    @JvmStatic external fun deleteAtNextOpen(dbPath: String)
 }
 
 /** What the runtime tells on its threads, called from Rust. */

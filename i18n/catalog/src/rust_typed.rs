@@ -1,5 +1,5 @@
-//! The Rust typed layer's `TextPhrase` worded: the app's `Phrase` made
-//! from it, value by value, and `TextPhrase::text`, which words it as
+//! The Rust typed layer's `CorePhrase` worded: the app's `Phrase` made
+//! from it, value by value, and `CorePhrase::text`, which words it as
 //! `amboss_i18n::text` words the app's `Phrase` – the same tables, the same
 //! text in every language. A Rust shell includes the file beside its
 //! layer, in the layer's module.
@@ -11,21 +11,22 @@ use crate::rust_tables::variant;
 use crate::schema::PHRASE_UNION;
 
 impl Catalog {
-    /// The file beside the Rust typed layer: `From<TextPhrase>` for the
+    /// The file beside the Rust typed layer: `From<CorePhrase>` for the
     /// app's `Phrase` – the `match` exhaustive, so a member without its
     /// phrase does not compile, and a member this build does not know never
-    /// reaches it: reading it is an error – and `TextPhrase::text`.
+    /// reaches it: reading it is an error – and `CorePhrase::text`.
     /// `phrases` is the path of the module that holds the app's `Phrase`,
     /// `Language` and `text` (`app_wiring::i18n`), `source` how the
-    /// header names the translation files. Nothing beside the header for a
-    /// catalog without texts: its layer holds no `TextPhrase`.
+    /// header names the translation files. A shell text is no member of
+    /// the union and has no arm. Nothing beside the header for a catalog
+    /// without phrases: its layer holds no `CorePhrase`.
     pub fn rust_typed_phrase(&self, source: &str, phrases: &str) -> String {
         let mut out = format!(
             "// Generated from {source}. Do not edit.\n//\n\
              // The Rust typed layer's `{PHRASE_UNION}` worded by the app's tables:\n\
              // included beside the layer, in its module.\n"
         );
-        let messages = self.messages();
+        let messages = self.phrases();
         if messages.is_empty() {
             return out;
         }
@@ -74,8 +75,35 @@ fn fields(message: &Message) -> String {
 mod tests {
     use pretty_assertions::assert_eq;
 
-    use crate::Catalog;
-    use crate::test_catalog::three_messages;
+    use crate::test_catalog::{shell_texts, three_messages, two_kinds};
+
+    // Scenario: two phrases beside three shell texts. The layer's union
+    // holds the two phrases, so the `match` has their two arms and none of
+    // a shell text.
+    #[test]
+    fn the_typed_rust_leaves_the_shell_texts_out() {
+        let typed = two_kinds().rust_typed_phrase("i18n/locales", "app_wiring::i18n");
+        assert!(
+            typed.contains(
+                "        match phrase {\n            \
+                 CorePhrase::Saved => Self::Saved,\n            \
+                 CorePhrase::Lost { count } => Self::Lost { count },\n        }\n"
+            ),
+            "{typed}"
+        );
+    }
+
+    // Scenario: a catalog whose texts are all shell texts has no
+    // `CorePhrase` in its layer either: the header alone.
+    #[test]
+    fn a_catalog_of_shell_texts_alone_words_nothing() {
+        let catalog = shell_texts("tab-home = Home\n");
+        assert!(
+            !catalog
+                .rust_typed_phrase("i18n/locales", "app_wiring::i18n")
+                .contains("impl")
+        );
+    }
 
     // Scenario: the typed phrase of the three messages – a text without
     // values, one with a text and a number, a plural – makes each member
@@ -87,20 +115,20 @@ mod tests {
             three_messages().rust_typed_phrase("i18n/locales", "app_wiring::i18n"),
             r#"// Generated from i18n/locales. Do not edit.
 //
-// The Rust typed layer's `TextPhrase` worded by the app's tables:
+// The Rust typed layer's `CorePhrase` worded by the app's tables:
 // included beside the layer, in its module.
 
-impl ::core::convert::From<TextPhrase> for app_wiring::i18n::Phrase {
-    fn from(phrase: TextPhrase) -> Self {
+impl ::core::convert::From<CorePhrase> for app_wiring::i18n::Phrase {
+    fn from(phrase: CorePhrase) -> Self {
         match phrase {
-            TextPhrase::Cancel => Self::Cancel,
-            TextPhrase::TaskOn { title, day } => Self::TaskOn { title, day },
-            TextPhrase::TasksCount { count } => Self::TasksCount { count },
+            CorePhrase::Cancel => Self::Cancel,
+            CorePhrase::TaskOn { title, day } => Self::TaskOn { title, day },
+            CorePhrase::TasksCount { count } => Self::TasksCount { count },
         }
     }
 }
 
-impl TextPhrase {
+impl CorePhrase {
     /// The phrase in `language`, as the app words its `Phrase`.
     pub fn text(&self, language: app_wiring::i18n::Language) -> String {
         app_wiring::i18n::text(language, &app_wiring::i18n::Phrase::from(self.clone()))
@@ -110,15 +138,15 @@ impl TextPhrase {
         );
     }
 
-    // Scenario: a catalog without texts has no `TextPhrase` in its layer;
+    // Scenario: a catalog without texts has no `CorePhrase` in its layer;
     // its typed phrase is the header alone.
     #[test]
     fn a_catalog_without_texts_words_nothing() {
-        let empty = Catalog::parse(&[("en", "")]).expect("an empty catalog");
+        let empty = shell_texts("");
         assert_eq!(
             empty.rust_typed_phrase("i18n/locales", "app_wiring::i18n"),
             "// Generated from i18n/locales. Do not edit.\n//\n// The Rust typed layer's \
-             `TextPhrase` worded by the app's tables:\n// included beside the layer, in its \
+             `CorePhrase` worded by the app's tables:\n// included beside the layer, in its \
              module.\n"
         );
     }

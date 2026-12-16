@@ -1,7 +1,9 @@
-//! The catalog for the Android shell: a `strings.xml` per language, the
-//! locale list of the per-app language setting, and the Kotlin that words
-//! a `Phrase` with the resources – UniFFI's `Phrase`, or the `TextPhrase`
-//! of the app's Kotlin typed layer (`amboss_schema::kotlin`).
+//! The catalog for the Android shell: a `strings.xml` per language of
+//! every text, the locale list of the per-app language setting, the Kotlin
+//! that words a `Phrase` with the resources – UniFFI's `Phrase`, or the
+//! `CorePhrase` of the app's Kotlin typed layer (`amboss_schema::kotlin`) –,
+//! and `ShellPhrase`, the shell texts as a type shaped and worded as the
+//! layer's `CorePhrase`.
 //!
 //! A message's resource is its id with `_` for `-` (`R.string.…`, or
 //! `R.plurals.…` for a plural).
@@ -10,7 +12,7 @@ use std::fmt::Write;
 
 use amboss_schema::kotlin::{kotlin_field, kotlin_type};
 
-use crate::apple::camel;
+use crate::apple::{SHELL_TEXT, camel};
 use crate::catalog::{ArgumentKind, Catalog, ENGLISH, Message, Part, Wording};
 use crate::rust_tables::variant;
 use crate::schema::PHRASE_UNION;
@@ -25,7 +27,7 @@ pub struct AndroidPackages<'a> {
 }
 
 /// The two packages the typed `PhraseText.kt` names: the app's Kotlin
-/// typed layer's, where the sealed `TextPhrase` is, and the app's `R`'s.
+/// typed layer's, where the sealed `CorePhrase` is, and the app's `R`'s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TypedAndroidPackages<'a> {
     /// The package of the Kotlin typed layer, which the file is in too.
@@ -57,8 +59,9 @@ impl Catalog {
         }
     }
 
-    /// `strings.xml` of a language: the messages it has. English holds
-    /// every message; Android shows it where a language lacks one.
+    /// `strings.xml` of a language: the messages it has, phrases and
+    /// shell texts alike. English holds every message; Android shows it
+    /// where a language lacks one.
     /// `source` is how the file's header names the translation files.
     pub fn android_strings(&self, source: &str, language: &str) -> String {
         let mut out = format!(
@@ -110,8 +113,8 @@ impl Catalog {
         out
     }
 
-    /// `PhraseText.kt`: `Phrase.text(context)`, each case worded by the
-    /// string resources.
+    /// `PhraseText.kt`: `Phrase.text(context)`, each case – a phrase; a
+    /// shell text is none – worded by the string resources.
     pub fn android_phrase_kotlin(&self, source: &str, packages: &AndroidPackages) -> String {
         let AndroidPackages {
             bindings,
@@ -127,11 +130,9 @@ impl Catalog {
         );
         // UniFFI makes an enum of payload-free variants a Kotlin `enum
         // class`, its entries in SCREAMING_SNAKE_CASE; else a sealed class.
-        let flat = self
-            .messages()
-            .iter()
-            .all(|message| message.arguments().is_empty());
-        for message in self.messages() {
+        let phrases = self.phrases();
+        let flat = phrases.iter().all(|message| message.arguments().is_empty());
+        for message in phrases {
             let call = resource_call(message, "R", "Int", camel);
             let case = if flat {
                 format!("Phrase.{}", resource(message).to_uppercase())
@@ -144,11 +145,12 @@ impl Catalog {
         out
     }
 
-    /// `PhraseText.kt` over the Kotlin typed layer: `TextPhrase.text(context)`,
+    /// `PhraseText.kt` over the Kotlin typed layer: `CorePhrase.text(context)`,
     /// each member worded by the string resources, its values by the
     /// layer's names. The `when` is exhaustive: a member without a wording
     /// does not compile, and a member this build's readers do not know
-    /// never reaches it – reading it throws. The file names Android's and
+    /// never reaches it – reading it throws. A shell text is no member of
+    /// the union and has no branch here. The file names Android's and
     /// Kotlin's types fully qualified, as the layer does, so an app's type
     /// in the layer's package may be named `Context` or `Int`.
     pub fn android_typed_phrase_kotlin(
@@ -165,19 +167,86 @@ impl Catalog {
              when (this) {{\n"
         );
         let r = format!("{resources}.R");
-        for message in self.messages() {
-            let call = resource_call(message, &r, "kotlin.Int", |name| {
-                format!("this.{}", kotlin_field(name))
-            });
-            let _ = writeln!(
-                out,
-                "        is {} -> {call}",
-                kotlin_type(&format!("{PHRASE_UNION}_{}", variant(message)))
-            );
+        for message in self.phrases() {
+            out.push_str(&typed_branch(PHRASE_UNION, message, &r));
         }
         out.push_str("    }\n");
         out
     }
+
+    /// `ShellPhrase.kt`, in the Kotlin typed layer's package: the sealed
+    /// interface `ShellPhrase`, a class per shell text holding its values –
+    /// `ShellPhrase_<Variant>`, a `data object` for a text without values –,
+    /// and `ShellPhrase.text(context)`, each worded by the string
+    /// resources. Classes, properties, value types and wording are what
+    /// the layer's `CorePhrase` would have for the same texts, so a text
+    /// that moves between the two kinds changes the type's name where a
+    /// shell names it and nothing else. For a catalog with shell texts;
+    /// without one the interface has no class. The file names Android's
+    /// and Kotlin's types fully qualified, as the layer does.
+    pub fn android_shell_text_kotlin(
+        &self,
+        source: &str,
+        packages: &TypedAndroidPackages,
+    ) -> String {
+        let TypedAndroidPackages { layer, resources } = packages;
+        let shell_texts = self.shell_texts();
+        let mut out = format!(
+            "// Generated from {source}. Do not edit.\n\n\
+             package {layer}\n\n\
+             /** A text of the app's shells, with the values it is worded with. */\n\
+             sealed interface {SHELL_TEXT}\n"
+        );
+        for message in &shell_texts {
+            let class = kotlin_type(&format!("{SHELL_TEXT}_{}", variant(message)));
+            let values: Vec<String> = message
+                .arguments()
+                .iter()
+                .map(|argument| {
+                    let tipe = match argument.kind {
+                        ArgumentKind::Number => "kotlin.Long",
+                        ArgumentKind::Text => "kotlin.String",
+                    };
+                    format!("val {}: {tipe}", kotlin_field(&argument.name))
+                })
+                .collect();
+            let _ = if values.is_empty() {
+                writeln!(out, "\ndata object {class} : {SHELL_TEXT}")
+            } else {
+                writeln!(
+                    out,
+                    "\ndata class {class}({}) : {SHELL_TEXT}",
+                    values.join(", ")
+                )
+            };
+        }
+        let _ = write!(
+            out,
+            "\n/** The text in the app's language. */\n\
+             fun {SHELL_TEXT}.text(context: android.content.Context): kotlin.String =\n    \
+             when (this) {{\n"
+        );
+        let r = format!("{resources}.R");
+        for message in &shell_texts {
+            out.push_str(&typed_branch(SHELL_TEXT, message, &r));
+        }
+        out.push_str("    }\n");
+        out
+    }
+}
+
+/// The branch of a `text` that words `message`'s class of a sealed
+/// interface shaped as the Kotlin typed layer shapes a union – `union` the
+/// layer's `CorePhrase`, or `ShellPhrase` –, its values read by the layer's
+/// names from the resources of `r`.
+fn typed_branch(union: &str, message: &Message, r: &str) -> String {
+    let call = resource_call(message, r, "kotlin.Int", |name| {
+        format!("this.{}", kotlin_field(name))
+    });
+    format!(
+        "        is {} -> {call}\n",
+        kotlin_type(&format!("{union}_{}", variant(message)))
+    )
 }
 
 /// How a case reads its message's resource of `r`: `getString` with the
@@ -260,8 +329,179 @@ fn xml_text(message: &Message, parts: &[Part]) -> String {
 mod tests {
     use pretty_assertions::assert_eq;
 
-    use crate::test_catalog::three_messages;
-    use crate::{AndroidPackages, Catalog, TypedAndroidPackages};
+    use crate::test_catalog::{core_texts, shell_texts, three_messages, two_kinds};
+
+    fn typed_packages() -> TypedAndroidPackages<'static> {
+        TypedAndroidPackages {
+            layer: "app.example.amboss",
+            resources: "app.example",
+        }
+    }
+
+    // Scenario: two phrases beside three shell texts, German lacking a
+    // shell text. English's resources hold all five, a shell text a
+    // resource by its id as a phrase is – its plural too –; German's hold
+    // what it has of both kinds.
+    #[test]
+    fn the_strings_hold_both_kinds() {
+        let catalog = two_kinds();
+        assert_eq!(
+            catalog.android_strings("i18n/locales", "en"),
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from i18n/locales. Do not edit. -->
+<resources>
+    <string name="saved">Saved</string>
+    <string name="lost">Lost %1$d</string>
+    <string name="tab_home">Home</string>
+    <string name="photo_of">Photo %1$s of %2$s</string>
+    <plurals name="photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+</resources>
+"#
+        );
+        assert_eq!(
+            catalog.android_strings("i18n/locales", "de"),
+            r#"<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from i18n/locales. Do not edit. -->
+<resources>
+    <string name="saved">Gesichert</string>
+    <string name="lost">%1$d verloren</string>
+    <string name="photo_of">Foto %1$s von %2$s</string>
+    <plurals name="photos_count">
+        <item quantity="one">%1$d Foto</item>
+        <item quantity="other">%1$d Fotos</item>
+    </plurals>
+</resources>
+"#
+        );
+    }
+
+    // Scenario: the same catalog's `Phrase.text` and `CorePhrase.text`:
+    // the two phrases' branches, none of a shell text – UniFFI's `Phrase`
+    // and the layer's union have none.
+    #[test]
+    fn the_phrases_kotlin_leaves_the_shell_texts_out() {
+        let catalog = two_kinds();
+        assert_eq!(
+            catalog.android_phrase_kotlin(
+                "i18n/locales",
+                &AndroidPackages {
+                    bindings: "app.example.core",
+                    resources: "app.example"
+                }
+            ),
+            r#"// Generated from i18n/locales. Do not edit.
+
+package app.example.core
+
+import android.content.Context
+import app.example.R
+
+/** The phrase in the app's language. */
+fun Phrase.text(context: Context): String = when (this) {
+    is Phrase.Saved -> context.getString(R.string.saved)
+    is Phrase.Lost -> context.getString(R.string.lost, count)
+}
+"#
+        );
+        assert_eq!(
+            catalog.android_typed_phrase_kotlin("i18n/locales", &typed_packages()),
+            r#"// Generated from i18n/locales. Do not edit.
+
+package app.example.amboss
+
+/** The phrase in the app's language. */
+fun CorePhrase.text(context: android.content.Context): kotlin.String =
+    when (this) {
+        is CorePhrase_Saved -> context.getString(app.example.R.string.saved)
+        is CorePhrase_Lost -> context.getString(app.example.R.string.lost, this.count)
+    }
+"#
+        );
+    }
+
+    // Scenario: a phrase without values beside a shell text with one.
+    // UniFFI's `Phrase` is an `enum class` by its phrases alone: `text`
+    // names the entry, whatever the shell texts hold.
+    #[test]
+    fn the_kotlin_of_phrases_without_values_ignores_the_shell_texts_values() {
+        let catalog = Catalog::parse(&[
+            ("en", Reach::Core, "saved = Saved\n"),
+            ("en", Reach::Shell, "greeting = Hello { $name }\n"),
+        ])
+        .unwrap();
+        let kotlin = catalog.android_phrase_kotlin(
+            "i18n/locales",
+            &AndroidPackages {
+                bindings: "app.example.core",
+                resources: "app.example",
+            },
+        );
+        assert!(
+            kotlin.ends_with(
+                "= when (this) {\n    Phrase.SAVED -> context.getString(R.string.saved)\n}\n"
+            ),
+            "{kotlin}"
+        );
+    }
+
+    // Scenario: the same catalog's `ShellPhrase`, in the layer's package: a
+    // class per shell text implementing the sealed interface – one
+    // without values a data object, one with two texts a data class of
+    // them, the plural holding its number as `Long` –, each worded by its
+    // resource as the typed `CorePhrase.text` words a member, the plural by
+    // its number; no phrase among them.
+    #[test]
+    fn the_shell_text_kotlin_is_a_sealed_interface_worded_as_the_typed_phrase() {
+        assert_eq!(
+            two_kinds().android_shell_text_kotlin("i18n/locales", &typed_packages()),
+            r#"// Generated from i18n/locales. Do not edit.
+
+package app.example.amboss
+
+/** A text of the app's shells, with the values it is worded with. */
+sealed interface ShellPhrase
+
+data object ShellPhrase_TabHome : ShellPhrase
+
+data class ShellPhrase_PhotoOf(val position: kotlin.String, val total: kotlin.String) : ShellPhrase
+
+data class ShellPhrase_PhotosCount(val count: kotlin.Long) : ShellPhrase
+
+/** The text in the app's language. */
+fun ShellPhrase.text(context: android.content.Context): kotlin.String =
+    when (this) {
+        is ShellPhrase_TabHome -> context.getString(app.example.R.string.tab_home)
+        is ShellPhrase_PhotoOf -> context.getString(app.example.R.string.photo_of, this.position, this.total)
+        is ShellPhrase_PhotosCount -> context.resources.getQuantityString(app.example.R.plurals.photos_count, this.count.coerceIn(0L, kotlin.Int.MAX_VALUE.toLong()).toInt(), this.count)
+    }
+"#
+        );
+    }
+
+    // Scenario: a shell text whose value the layer would name otherwise
+    // than the file does – `day_number` lowerCamel. The property and the
+    // wording's read are the layer's name.
+    #[test]
+    fn the_shell_text_kotlin_names_values_as_the_layer_does() {
+        let catalog = shell_texts("set-on = Set on day { NUMBER($day_number) }\n");
+        let kotlin = catalog.android_shell_text_kotlin("i18n/locales", &typed_packages());
+        assert!(
+            kotlin.contains(
+                "\ndata class ShellPhrase_SetOn(val dayNumber: kotlin.Long) : ShellPhrase\n"
+            ),
+            "{kotlin}"
+        );
+        assert!(
+            kotlin.contains(
+                "is ShellPhrase_SetOn -> context.getString(app.example.R.string.set_on, this.dayNumber)"
+            ),
+            "{kotlin}"
+        );
+    }
+    use crate::{AndroidPackages, Catalog, Reach, TypedAndroidPackages};
 
     // Scenario: each language's resource folder, as Android names them.
     #[test]
@@ -331,7 +571,7 @@ mod tests {
             with-argument = { $name }: 100% \n\
             lines =\n    one\n    two\n\
             leading = {\" \"}@home\n";
-        let catalog = Catalog::parse(&[("en", english)]).unwrap();
+        let catalog = core_texts(english);
         assert_eq!(
             catalog.android_strings("i18n/locales", "en"),
             r#"<?xml version="1.0" encoding="utf-8"?>
@@ -367,8 +607,7 @@ mod tests {
     // names its entries, not subclasses.
     #[test]
     fn the_kotlin_of_phrases_without_values_names_the_entries() {
-        let catalog = Catalog::parse(&[("en", "app-title = Tally\nstart-failed = No data.\n")])
-            .expect("a catalog");
+        let catalog = core_texts("app-title = Tally\nstart-failed = No data.\n");
         assert_eq!(
             catalog.android_phrase_kotlin(
                 "i18n/locales",
@@ -423,19 +662,23 @@ fun Phrase.text(context: Context): String = when (this) {
     }
 
     // Scenario: the shell reads the app's schema through its Kotlin typed
-    // layer: `text` matches the sealed `TextPhrase`'s classes – a phrase
+    // layer: `text` matches the sealed `CorePhrase`'s classes – a phrase
     // without values a data object –, reads each value by the layer's
     // property (`day_number` lowerCamel, as the layer names it), a plural by
     // its number.
     #[test]
     fn the_typed_kotlin_words_each_member_of_the_layers_union() {
-        let catalog = Catalog::parse(&[(
-            "en",
-            "cancel = Cancel\n\
+        let catalog = Catalog::parse(&[
+            (
+                "en",
+                Reach::Core,
+                "cancel = Cancel\n\
              task-on = Task “{ $title }”, day { $day }\n\
              set-on = Set on day { $day_number }\n\
              tasks-count = { $count ->\n    [one] { $count } task\n   *[other] { $count } tasks\n}\n",
-        )])
+            ),
+            ("en", Reach::Shell, ""),
+        ])
         .unwrap();
         assert_eq!(
             catalog.android_typed_phrase_kotlin(
@@ -450,12 +693,12 @@ fun Phrase.text(context: Context): String = when (this) {
 package app.example.amboss
 
 /** The phrase in the app's language. */
-fun TextPhrase.text(context: android.content.Context): kotlin.String =
+fun CorePhrase.text(context: android.content.Context): kotlin.String =
     when (this) {
-        is TextPhrase_Cancel -> context.getString(app.example.R.string.cancel)
-        is TextPhrase_TaskOn -> context.getString(app.example.R.string.task_on, this.title, this.day)
-        is TextPhrase_SetOn -> context.getString(app.example.R.string.set_on, this.dayNumber)
-        is TextPhrase_TasksCount -> context.resources.getQuantityString(app.example.R.plurals.tasks_count, this.count.coerceIn(0L, kotlin.Int.MAX_VALUE.toLong()).toInt(), this.count)
+        is CorePhrase_Cancel -> context.getString(app.example.R.string.cancel)
+        is CorePhrase_TaskOn -> context.getString(app.example.R.string.task_on, this.title, this.day)
+        is CorePhrase_SetOn -> context.getString(app.example.R.string.set_on, this.dayNumber)
+        is CorePhrase_TasksCount -> context.resources.getQuantityString(app.example.R.plurals.tasks_count, this.count.coerceIn(0L, kotlin.Int.MAX_VALUE.toLong()).toInt(), this.count)
     }
 "#
         );

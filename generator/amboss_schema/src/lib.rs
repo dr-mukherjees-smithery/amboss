@@ -16,7 +16,7 @@
 //! | fieldless enum | `enum : ubyte` (`ushort` over 256 variants, or marked `#[repr(u16)]`) |
 //! | enum with data | `union` of a table per variant, `<Enum>_<Variant>` (a unit variant an empty table) |
 //! | empty enum | nothing – no field and no variant holds it |
-//! | struct or enum marked `#[amboss::worded]` | its phrase: the union `TextPhrase` ([`PHRASE_UNION`]) of the app's phrases' part, merged in by the codegen step; in a view only ([`Mapped::Worded`]) |
+//! | struct or enum marked `#[amboss::worded]` | its phrase: the union `CorePhrase` ([`PHRASE_UNION`]) of the app's phrases' part, merged in by the codegen step; in a view only ([`Mapped::Worded`]) |
 //! | `Option<scalar>`, `Option<fieldless enum>` | a wrapper table `Opt<T> { value }` (Dart has no optional scalars) |
 //! | `Option<other>` | the field, absent for `None` (a struct's too) |
 //! | `Vec<T>`, `&[T]`, `VecDeque<T>` | `[T]` – of structs one block of them; an element a vector cannot hold (a union, bytes, a vector, an `Option` – of a struct too) in an entry table `<T>Entry { value }` |
@@ -301,7 +301,7 @@ impl Schema {
         worded
     }
 
-    /// Whether every worded value has its phrase: the union `TextPhrase`
+    /// Whether every worded value has its phrase: the union `CorePhrase`
     /// ([`PHRASE_UNION`]), which the app's phrases' part defines – the
     /// shells' readers of a schema without it would name a type that is
     /// not there.

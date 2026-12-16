@@ -6,7 +6,9 @@
 //! test's double that fails, fills and holds its writes on request
 //! (`FailingPersistence`); and the state set aside – its database file
 //! and those beside it renamed, so the next open starts empty – for an app
-//! whose state does not open (`set_aside_state`).
+//! whose state does not open (`set_aside_state`); and the state deleted at
+//! the next open, which a marker beside the database asks for
+//! (`delete_at_next_open`, `delete_if_asked`).
 //!
 //! Beside the rows, the store keeps files: a value a model holds as
 //! [`FileBytes`] lies in a file of its own, named by the SHA-256 of its
@@ -20,6 +22,8 @@ pub use contract::*;
 pub use files::{FileBytes, FileKey, FilesRead, Landed};
 
 #[cfg(feature = "impl")]
+mod deletion;
+#[cfg(feature = "impl")]
 mod failing;
 #[cfg(feature = "impl")]
 mod folder;
@@ -31,6 +35,8 @@ mod reserve;
 mod set_aside;
 #[cfg(feature = "impl")]
 mod sqlite;
+#[cfg(feature = "impl")]
+pub use deletion::{Deletion, NotDeleted, delete_at_next_open, delete_if_asked};
 #[cfg(feature = "impl")]
 pub use failing::FailingPersistence;
 #[cfg(feature = "impl")]

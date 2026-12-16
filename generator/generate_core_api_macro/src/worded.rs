@@ -1,6 +1,6 @@
 //! A core type that crosses to the shells as its phrase: a struct or an
 //! enum marked `#[amboss::worded]` – a notice, a reason – is written into a
-//! view as the union `TextPhrase` of the app's phrases' part, worded by
+//! view as the union `CorePhrase` of the app's phrases' part, worded by
 //! the app's own function (`phrase_of`) that the bridge hands with the
 //! capabilities (the generated `Phrasing`). The core knows no text: what
 //! it holds is a typed value; the words are the app's catalog's.

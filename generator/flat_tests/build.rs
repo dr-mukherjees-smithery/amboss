@@ -1,8 +1,8 @@
 //! The fixture's Rust typed layer, written by the app's codegen step as a
 //! Rust shell's build writes it (`fixture_layer.rs`, no tool needed), with
 //! the phrases' part of its catalog (`flat_fixture/locales`) merged in – the
-//! union `TextPhrase` its worded type crosses as, and the layer's
-//! `TextPhrase` worded (`text_phrase.rs`); the phrases the catalog
+//! union `CorePhrase` its worded type crosses as, and the layer's
+//! `CorePhrase` worded (`core_phrase.rs`); the phrases the catalog
 //! generates (`phrases.rs`), which the tests' phrasing words it with, as an
 //! app's bridge does; the fixture's schema – the `.fbs` the generator
 //! emitted for it (`FLAT_SCHEMA`) and the phrases' part – written to
@@ -36,7 +36,7 @@ fn main() {
     std::fs::write(out.join("phrases.rs"), catalog.rust_tables())
         .expect("the fixture's phrases are written to OUT_DIR");
     std::fs::write(
-        out.join("text_phrase.rs"),
+        out.join("core_phrase.rs"),
         catalog.rust_typed_phrase("flat_fixture/locales", "crate::phrasing::phrases"),
     )
     .expect("the Rust typed layer's phrase worded is written to OUT_DIR");

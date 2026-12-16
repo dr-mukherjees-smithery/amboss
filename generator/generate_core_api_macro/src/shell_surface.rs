@@ -1,9 +1,8 @@
-//! What the shell macros (`generate_uniffi_api`, `generate_frb_api`) decide
-//! the same way, whatever their binding technology: which commands and
-//! queries a shell reaches, which arguments travel, which the bridge
-//! supplies itself, which views a shell shows first and how they are named.
-//! A macro adds only how these are rendered (UniFFI records and conversions,
-//! FRB mirrors and Dart helpers).
+//! What a shell macro (`generate_uniffi_api`) decides independently of its
+//! binding technology: which commands and queries a shell reaches, which
+//! arguments travel, which the bridge supplies itself, which views a shell
+//! shows first and how they are named. The macro adds only how these are
+//! rendered (UniFFI records and conversions).
 
 use std::collections::HashMap;
 
@@ -390,35 +389,6 @@ pub fn argument_free_views<'a>(views: &'a [CqrsSig], supplied: &Supplied) -> Vec
         .collect()
 }
 
-/// The arguments of all views together, one per name, in the views' order:
-/// what a reading of every view at once asks of the shell. Two views naming
-/// an argument alike must type it alike.
-pub fn view_arguments(views: &[CqrsSig]) -> Result<Vec<&Arg>> {
-    let mut arguments: Vec<&Arg> = Vec::new();
-    for arg in views.iter().flat_map(owned_args) {
-        let tipe = &arg.tipe;
-        match arguments.iter().find(|known| known.ident == arg.ident) {
-            None => arguments.push(arg),
-            Some(known) => {
-                let known_type = &known.tipe;
-                if quote!(#known_type).to_string() != quote!(#tipe).to_string() {
-                    return Err(syn::Error::new_spanned(
-                        tipe,
-                        format!(
-                            "the views take `{}` as `{}` and as `{}`: one reading of every \
-                             view needs one type",
-                            arg.ident,
-                            quote!(#known_type),
-                            quote!(#tipe)
-                        ),
-                    ));
-                }
-            }
-        }
-    }
-    Ok(arguments)
-}
-
 /// The variant of each view in the `ViewKind` the core generates: the
 /// function's name in Pascal case.
 pub fn view_kind_variants(views: &[CqrsSig]) -> Vec<PascalCaseIdent> {
@@ -429,8 +399,7 @@ pub fn view_kind_variants(views: &[CqrsSig]) -> Vec<PascalCaseIdent> {
 }
 
 /// More arguments than this, and clippy's `too_many_arguments` fires – at
-/// the app's `#[generate_frb_api(…)]` or `#[generate_uniffi_api(…)]`, for a
-/// function nobody wrote.
+/// the app's `#[generate_uniffi_api(…)]`, for a function nobody wrote.
 const CLIPPYS_MOST_ARGUMENTS: usize = 7;
 
 /// The attribute of a generated function that takes `arguments`
@@ -680,45 +649,6 @@ mod tests {
             names(&argument_free_views(&views, &supplied)),
             ["plain", "timed"]
         );
-    }
-
-    // Scenario: every view is read at once and the shell passes each
-    // argument once, however many views take it.
-    #[test]
-    fn the_arguments_of_all_views_are_one_per_name() {
-        let views = [
-            sig(parse_quote!(
-                fn plain(a: &AModel) -> PlainView {}
-            )),
-            sig(parse_quote!(
-                fn first(a: &AModel, offset: i32) -> FirstView {}
-            )),
-            sig(parse_quote!(
-                fn second(a: &AModel, offset: i32, scope: u8) -> SecondView {}
-            )),
-        ];
-        let arguments: Vec<String> = view_arguments(&views)
-            .unwrap()
-            .iter()
-            .map(|arg| arg.to_string())
-            .collect();
-        assert_eq!(arguments, ["offset: i32", "scope: u8"]);
-    }
-
-    // Scenario: two views name an argument alike but type it differently: no
-    // single reading of every view can ask the shell for it.
-    #[test]
-    fn views_typing_an_argument_differently_are_an_error() {
-        let views = [
-            sig(parse_quote!(
-                fn first(a: &AModel, offset: i32) -> FirstView {}
-            )),
-            sig(parse_quote!(
-                fn second(a: &AModel, offset: i64) -> SecondView {}
-            )),
-        ];
-        let error = view_arguments(&views).unwrap_err().to_string();
-        assert!(error.contains("`offset` as `i32` and as `i64`"), "{error}");
     }
 
     // Scenario: the view kind names each view by its function, in Pascal

@@ -39,7 +39,9 @@ use amboss_runtime::{
     RuntimeConfig, ShellBytes, ViewDigest, block_on, failed_open_answer, panicked, run_refinery,
     store_failed,
 };
-use amboss_shell_ffi::c_abi::{AmbossShell, HandedBytes, amboss_shell_set_aside};
+use amboss_shell_ffi::c_abi::{
+    AmbossShell, HandedBytes, amboss_shell_delete_at_next_open, amboss_shell_set_aside,
+};
 use amboss_shell_ffi::{
     BytesRuntime, EmitRefusal, RuntimeListener, ShellOpening, amboss_shell_bytes_free, status,
 };
@@ -272,7 +274,7 @@ impl photo_effects::PhotoEffects for Photos {
 
 /// The fixture's phrasing, handed with the capabilities as an app's bridge
 /// hands its catalog's: the notice's one phrase, tag 1, its table holding
-/// the key as a phrase's number – `TextPhrase_Told { key: long }`.
+/// the key as a phrase's number – `CorePhrase_Told { key: long }`.
 #[derive(Debug)]
 struct FixturePhrasing;
 
@@ -1065,6 +1067,61 @@ fn a_state_set_aside_leaves_the_next_open_empty() {
     let _ = std::fs::remove_dir_all(folder);
 }
 
+/// The deletion of the state at `db_path` asked through the C ABI: the
+/// status and the bytes' text – none, or why not.
+fn delete_at_next_open(db_path: &str) -> (i32, String) {
+    let mut out = HandedBytes {
+        ptr: std::ptr::null(),
+        len: 0,
+        token: std::ptr::null_mut(),
+    };
+    // SAFETY: `db_path` read during the call; `out` is writable.
+    let status =
+        unsafe { amboss_shell_delete_at_next_open(db_path.as_ptr(), db_path.len(), &mut out) };
+    let handed = Handed::of(status, out.ptr, out.len, out.token, (0, 0));
+    let text = handed.text();
+    handed.free();
+    (status, text)
+}
+
+// Scenario: the state at a file holds a count; the shell asks for its
+// deletion while the app runs on – the marker is written, the state
+// stays –, and blank path is not made. The app's open that hands the path
+// to the store's deletion first opens empty.
+#[test]
+fn a_deletion_asked_for_writes_the_marker_and_leaves_the_state() {
+    let folder = temp_folder("delete");
+    let db_path = folder.join("state.db").to_string_lossy().into_owned();
+    let shell = opened_at(&db_path);
+    assert_eq!(
+        emitted(&shell, &message(COUNT, Some(7))).status,
+        status::ANSWERED
+    );
+    let (context, answers) = context();
+    // SAFETY: a live handle; `on_done` takes the context on any thread.
+    unsafe { amboss_shell_background(shell.0, context, Some(on_done)) };
+    assert_eq!(heard(&answers).status, status::ANSWERED);
+
+    assert_eq!(
+        delete_at_next_open(&db_path),
+        (status::ANSWERED, String::new())
+    );
+    assert!(folder.join("state.db-delete").exists());
+    drop(shell);
+    assert_eq!(counted_at(&db_path), [7]);
+
+    assert_eq!(
+        amboss_persistence::delete_if_asked(std::path::Path::new(&db_path), &[]).expect("deleted"),
+        amboss_persistence::Deletion::Deleted
+    );
+    assert_eq!(counted_at(&db_path), Vec::<u64>::new());
+
+    let (status, why) = delete_at_next_open(" ");
+    assert_eq!(status, status::NOT_MADE);
+    assert_eq!(why, "no database's path");
+    let _ = std::fs::remove_dir_all(folder);
+}
+
 // Scenario: a shell sets aside where no state lies, in a folder it may not
 // rename in, with a path that is blank, and with bytes that are no UTF-8:
 // the first two fail, each with its kind's status and saying why – the
@@ -1198,7 +1255,7 @@ fn an_emitted_event_is_answered_once_its_change_was_made() {
     view.free();
 }
 
-/// `View_LastTold { value: TextPhrase }`: the phrase's tag and the key its
+/// `View_LastTold { value: CorePhrase }`: the phrase's tag and the key its
 /// table holds; `None` for no phrase.
 fn phrase_in(bytes: &[u8]) -> Option<(u8, i64)> {
     FlatBuffer::new(bytes)
@@ -1215,7 +1272,7 @@ fn phrase_in(bytes: &[u8]) -> Option<(u8, i64)> {
 // Scenario: a view holding a worded value, pulled through the C ABI before
 // and after `tell(7)`: nothing told, the view holds no phrase; then its
 // bytes hold the value's phrase as the bridge's phrasing wrote it – the
-// union `TextPhrase`, its tag and its table with the key –, never the
+// union `CorePhrase`, its tag and its table with the key –, never the
 // core's value.
 #[test]
 fn a_pulled_worded_value_is_its_phrase() {
